@@ -1,0 +1,16 @@
+# REUSE specification 3.3. The Go, shell, and Python files carry an SPDX header. This file covers the
+# files that carry none.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 The bk-operator Authors"
+SPDX-License-Identifier = "MIT"
+
+# The code of conduct quotes the Contributor Covenant 2.1, which is under CC-BY-4.0.
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+precedence = "override"
+SPDX-FileCopyrightText = ["Contributor Covenant contributors", "2026 The bk-operator Authors"]
+SPDX-License-Identifier = "CC-BY-4.0 AND MIT"

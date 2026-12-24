@@ -1,0 +1,39 @@
+name: Bug report
+description: The operator does something other than the documents state.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste a Buildkite token or a Secret. Remove them before you send this report.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The behaviour that you saw, and the behaviour that you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest manifest and sequence that show the behaviour.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Operator version or commit
+    validations:
+      required: true
+  - type: input
+    id: kubernetes
+    attributes:
+      label: Kubernetes version
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Log records, events, and the status of the resource.
+      render: text
