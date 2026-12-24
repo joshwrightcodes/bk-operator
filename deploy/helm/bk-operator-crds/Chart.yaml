@@ -1,0 +1,11 @@
+apiVersion: v2
+name: bk-operator-crds
+description: The custom resource definitions of bk-operator. Install this chart first.
+type: application
+# The CRDs have a chart of their own, because Helm never updates a CRD that is in the crds directory
+# of a chart. 0.0.0 means that no release exists yet.
+version: 0.0.0
+appVersion: "0.0.0"
+home: https://github.com/joshwrightcodes/bk-operator
+sources:
+  - https://github.com/joshwrightcodes/bk-operator

@@ -1,0 +1,19 @@
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+imagePullSecrets:
+  - name: registry
+replicas: 2
+metrics:
+  enabled: true
+  port: 9090
+podAnnotations:
+  example.org/note: text
+podLabels:
+  team: platform
+nodeSelector:
+  kubernetes.io/os: linux
+tolerations:
+  - key: dedicated
+    operator: Exists
+affinity:
+  podAntiAffinity: {}

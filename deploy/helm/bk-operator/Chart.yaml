@@ -1,0 +1,10 @@
+apiVersion: v2
+name: bk-operator
+description: A Kubernetes operator that manages the objects of a Buildkite organization.
+type: application
+# The chart and the operator release together. 0.0.0 means that no release exists yet.
+version: 0.0.0
+appVersion: "0.0.0"
+home: https://github.com/joshwrightcodes/bk-operator
+sources:
+  - https://github.com/joshwrightcodes/bk-operator
