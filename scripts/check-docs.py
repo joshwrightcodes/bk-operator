@@ -6,8 +6,8 @@
 Checks:
 
   1. each relative link reaches a file, and its fragment reaches a heading or an anchor;
-  2. each line outside a table row or a fenced block is 100 characters or less, unless a URL makes
-     it longer.
+  2. each line outside a table row or a fenced block is 100 characters or less. The target of a
+     link, a URL, and an anchor do not count, because nobody can wrap them.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ MAX_WIDTH = 100
 LINK = re.compile(r"\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)|^\[[^\]]+\]:\s+(\S+)", re.M)
 HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*$")
 ANCHOR = re.compile(r'<a\s+(?:id|name)="([^"]+)"')
+UNWRAPPABLE = re.compile(r"(?<=\])\([^)\s]*\)|https?://\S+|<a\s+[^>]*></a>")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 CODE_SPAN = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)", re.S)
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
@@ -68,8 +69,9 @@ def check(name: str, text: str, root: pathlib.Path) -> list[str]:
     problems = []
     lines = prose(text)
     for number, line in enumerate(lines, 1):
-        if len(line) > MAX_WIDTH and not line.lstrip().startswith("|") and "://" not in line:
-            problems.append(f"{name}:{number}: {len(line)} characters, the limit is {MAX_WIDTH}")
+        width = len(UNWRAPPABLE.sub("", line))
+        if width > MAX_WIDTH and not line.lstrip().startswith("|"):
+            problems.append(f"{name}:{number}: {width} characters, the limit is {MAX_WIDTH}")
 
     body = CODE_SPAN.sub("", HTML_COMMENT.sub("", "\n".join(lines)))
     for match in LINK.finditer(body):

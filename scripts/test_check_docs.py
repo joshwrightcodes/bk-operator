@@ -50,6 +50,9 @@ class CheckTest(unittest.TestCase):
     def test_only_prose_has_a_width(self) -> None:
         long = "a" * 101
         self.assertEqual(len(self.problems(long)), 1)
+        self.assertEqual(len(self.problems(f"{long} https://example.org")), 1)
+        link = f"[{'a' * 90}](other.md#a-code-heading)"
+        self.assertEqual(self.problems(link), [])
         for text in (f"| {long} |", f"```\n{long}\n```", f"https://example.org/{long}"):
             self.assertEqual(self.problems(text), [], text)
 
