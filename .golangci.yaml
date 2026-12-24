@@ -1,0 +1,45 @@
+version: "2"
+
+run:
+  go: "1.27"
+  # The integration tests sit behind a build tag, and the analysis covers all Go code.
+  build-tags:
+    - integration
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - errorlint
+    - forbidigo
+    - gocritic
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - sloglint
+    - unconvert
+    - usestdlibvars
+  settings:
+    forbidigo:
+      analyze-types: true
+      forbid:
+        # A reconciler that reads the clock of the machine passes its tests only at some moments.
+        - pattern: ^time\.(Now|Since|Until)$
+          msg: read the clock that the part was given, not the clock of the machine
+  exclusions:
+    rules:
+      # A test waits in real time.
+      - path: _test\.go
+        linters:
+          - forbidigo
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/joshwrightcodes/bk-operator
