@@ -1,0 +1,125 @@
+name: ci
+
+# Each gate is a mise task, so a developer runs the same command. The document gates are in docs.yml,
+# and the title gate is in title.yml. The "ci result" job is the one check of this workflow that a
+# branch rule needs.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run that it replaces. A run on main always finishes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every install takes its files from mise.lock, and fails on a tool that the lock does not hold.
+env:
+  MISE_LOCKED: "1"
+
+jobs:
+  go:
+    name: lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: $/.github/actions/setup
+      - run: mise run check-tidy
+      - run: mise run check-generate
+      - run: mise run lint
+      - run: mise run lint-format
+      - run: mise run lint-config
+      # coverage runs the unit tests and the integration tests, with the race detector.
+      - run: mise run coverage
+      - name: save the go caches
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.setup.outputs.modules }}
+            ${{ steps.setup.outputs.build }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+
+  scripts:
+    name: lint scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - run: mise run lint-scripts
+      - run: mise run test-scripts
+      # mise lock reads the releases of each tool from GitHub, which limits an anonymous caller.
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: mise run check-lock
+
+  vulnerabilities:
+    name: known vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - run: mise run vuln
+
+  deploy:
+    name: helm charts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - run: mise run check-deploy
+
+  smoke:
+    name: smoke deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - run: mise run smoke
+
+  snapshot:
+    name: snapshot release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # GoReleaser reads the tags to name a snapshot.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - run: mise run snapshot
+
+  result:
+    name: ci result
+    if: always()
+    needs: [go, scripts, vulnerabilities, deploy, smoke, snapshot]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null

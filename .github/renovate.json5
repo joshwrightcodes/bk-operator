@@ -1,0 +1,89 @@
+// Renovate proposes an update for each pin: the Go modules, the tools of mise.toml and their lock,
+// the actions, and the base image. Its commit types follow CONTRIBUTING.md.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+  enabledManagers: ["gomod", "github-actions", "custom.regex", "mise"],
+  customManagers: [
+    {
+      // The base image of the released image, pinned by its tag and its digest.
+      customType: "regex",
+      managerFilePatterns: ["/^\\.goreleaser\\.yaml$/", "/^\\.ko\\.yaml$/"],
+      matchStrings: [
+        "(?:base_image|defaultBaseImage): (?<depName>[^:@\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
+      ],
+      datasourceTemplate: "docker",
+    },
+  ],
+  timezone: "Australia/Sydney",
+  schedule: ["* 6-9 * * 1"],
+  prConcurrentLimit: 5,
+  labels: ["dependencies"],
+  // A release that its registry withdraws in its first week never reaches the review. A security
+  // update does not wait.
+  minimumReleaseAge: "7 days",
+  internalChecksFilter: "strict",
+  rebaseWhen: "behind-base-branch",
+  semanticCommits: "enabled",
+  semanticCommitScope: "deps",
+  postUpdateOptions: ["gomodTidy"],
+  packageRules: [
+    {
+      // A module update changes the binary, so it is a fix.
+      matchManagers: ["gomod"],
+      semanticCommitType: "fix",
+    },
+    {
+      matchManagers: ["gomod"],
+      matchUpdateTypes: ["minor", "patch", "digest"],
+      groupName: "go minor and patch",
+    },
+    {
+      // controller-runtime works with one minor version of the Kubernetes modules, so they move
+      // together.
+      matchManagers: ["gomod", "mise"],
+      matchPackageNames: ["k8s.io/**", "sigs.k8s.io/**", "go:sigs.k8s.io/**"],
+      groupName: "kubernetes",
+    },
+    {
+      // mise.toml pins the Go version.
+      matchManagers: ["gomod"],
+      matchDepTypes: ["golang", "toolchain"],
+      enabled: false,
+    },
+    {
+      matchManagers: ["custom.regex"],
+      semanticCommitType: "fix",
+      groupName: "release base image",
+    },
+    {
+      // Distroless images have no release timestamp, so the seven days would hold every digest.
+      matchDatasources: ["docker"],
+      matchPackageNames: ["gcr.io/distroless/**"],
+      minimumReleaseAgeBehaviour: "timestamp-optional",
+    },
+    {
+      matchManagers: ["mise"],
+      semanticCommitType: "build",
+    },
+    {
+      // A patch release of Go fixes the standard library in the binary.
+      matchManagers: ["mise"],
+      matchDepNames: ["go"],
+      semanticCommitType: "fix",
+    },
+    {
+      matchManagers: ["mise"],
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+    },
+    {
+      matchManagers: ["github-actions"],
+      semanticCommitType: "ci",
+      groupName: "actions",
+    },
+  ],
+  vulnerabilityAlerts: {
+    labels: ["dependencies", "security"],
+  },
+}

@@ -1,0 +1,33 @@
+name: set up the tools
+description: Install the tools of mise.toml from mise.lock, and restore the Go caches of main.
+
+outputs:
+  modules:
+    description: The module cache of Go.
+    value: ${{ steps.go.outputs.modules }}
+  build:
+    description: The build cache of Go.
+    value: ${{ steps.go.outputs.build }}
+
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      with:
+        version: 2026.11.8
+    - id: go
+      shell: bash
+      run: |
+        echo "modules=$(mise x -- go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
+        echo "build=$(mise x -- go env GOCACHE)" >>"$GITHUB_OUTPUT"
+    # Only a push to main saves this cache (ci.yml), so a pull request cannot change what main builds
+    # with.
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.go.outputs.modules }}
+          ${{ steps.go.outputs.build }}
+        key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+        restore-keys: |
+          go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+          go-${{ runner.os }}-
