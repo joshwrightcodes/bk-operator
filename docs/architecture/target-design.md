@@ -157,8 +157,8 @@ Rules for every kind:
 * An optional field that the spec leaves out is not managed. The operator does not write it, and it
   does not report a difference. To clear a value, set it to its empty value.
 * The API has no defaults for Buildkite settings. A default would silently become a managed value.
-* A CEL rule refuses a change to a field that Buildkite cannot update ([PR-005](../product/requirements.md#pr-005)). `externalID` cannot
-  change after it is set.
+* A CEL rule refuses a change to a field that Buildkite cannot update ([PR-005](../product/requirements.md#pr-005)). `externalID`
+  cannot change after it is set.
 * `Ready` says that the object exists and can be used. `Synced` says that it matches the spec.
 
 | Reason | Meaning | Who acts |
@@ -234,9 +234,9 @@ If the object is an archived pipeline and the policy is `Full`, the operator una
 
 **Implements.** [PR-003](../product/requirements.md#pr-003), [PR-011](../product/requirements.md#pr-011)
 
-Each kind has a batched read that fills the snapshot ([ADR-0003](../adrs/0003-read-in-batches-within-one-rate-budget.md)). When the snapshot differs from the
-spec, or has no such object, the operator reads the object on its own. It acts only on that second
-read. It ignores a snapshot that is older than its own last write to the object.
+Each kind has a batched read that fills the snapshot ([ADR-0003](../adrs/0003-read-in-batches-within-one-rate-budget.md)). When the snapshot differs from
+the spec, or has no such object, the operator reads the object on its own. It acts only on that
+second read. It ignores a snapshot that is older than its own last write to the object.
 
 An object that is missing in the second read gets `ExternalObjectMissing`. The operator does not
 create it again ([PR-011](../product/requirements.md#pr-011)). To create it again, the user deletes the resource and applies it.
