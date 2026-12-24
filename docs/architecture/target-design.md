@@ -345,8 +345,10 @@ Enterprise plans, and it needs a spike ([Q-02](../product/requirements.md#q-02))
 [Buildkite documentation](https://buildkite.com/docs/apis/workload-identity-federation) limit it
 (checked 2026-12-24):
 
-* It does not support unclustered agent tokens, changes to team members, or writes to portals. An
-  install that uses `AgentToken`, `TeamMember`, or `Portal` still needs an API token.
+* The page [Supported APIs and scopes](https://buildkite.com/docs/apis/workload-identity-federation/supported-endpoints)
+  lists unclustered agent tokens, changes to team members, and writes to portals as not supported.
+  An install that uses `AgentToken`, `TeamMember`, or `Portal` then still needs an API token. The
+  spike confirms this.
 * Buildkite accepts an OIDC token with a `jti` claim once. The operator therefore has to request a
   new service account token for each exchange.
 * Buildkite has to reach the issuer of the Kubernetes cluster, or an administrator supplies its
