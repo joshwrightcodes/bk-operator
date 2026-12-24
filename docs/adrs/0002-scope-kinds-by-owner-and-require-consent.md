@@ -1,0 +1,85 @@
+---
+status: proposed
+date: 2026-12-24
+decision-makers: Josh Wright
+---
+
+# ADR-0002: Scope kinds by owner, and require consent for shared objects
+
+## Summary
+
+A platform team and app teams share one install, and one Buildkite credential serves all of them.
+Buildkite therefore cannot tell the teams apart, and the operator has to. The decision has three
+parts. An install serves one organization. The platform team owns cluster-scoped kinds, and app
+teams own namespaced kinds. A shared object names the namespaces that can use it.
+
+## Context
+
+The credential of the operator needs wide access. It creates teams, clusters, and organization
+rules. Each write looks the same to Buildkite, so its permissions do not limit an app team.
+
+A pipeline in a Buildkite cluster can use the queues of that cluster, and it can reach its secrets.
+A reference from a pipeline to a cluster is therefore a grant of access, not only a link.
+
+The owner decided on 2026-12-24 that one install manages one organization, and that both teams use
+the operator ([PR-013](../product/requirements.md#pr-013), [PR-014](../product/requirements.md#pr-014)).
+
+## Options considered
+
+**Every kind namespaced.** Kubernetes roles are simple. However, a team or an organization setting
+has no natural namespace, and two namespaces can declare the same one.
+
+**Every kind cluster-scoped.** Names are unique. However, app teams then need cluster-wide rights to
+write a pipeline.
+
+**Scope by owner, with references that need no consent.** An app team can attach a pipeline to any
+cluster by its name, and so use the queues and the secrets of another team.
+
+**Scope by owner, with consent on the shared object.** The Kubernetes Gateway API uses this pattern
+for routes that attach to a gateway. The platform team lists the namespaces on each shared object.
+
+**Scope by owner, with a separate grant kind.** One more kind holds the grants, like
+`ReferenceGrant` in the Gateway API. It fits when the owner of the object cannot edit it. Here the
+platform team owns the shared objects, so a field is enough.
+
+| Goal | All namespaced | All cluster-scoped | No consent | Consent field | Grant kind |
+|---|---|---|---|---|---|
+| App teams use normal namespace roles | Yes | No | Yes | Yes | Yes |
+| One declaration for each organization object | No | Yes | Yes | Yes | Yes |
+| No access to the clusters of other teams | No | No | No | Yes | Yes |
+| Few kinds | Yes | Yes | Yes | Yes | No |
+
+## Decision
+
+Scope each kind by its owner, and put consent in a field of the shared object.
+
+* An install MUST serve one organization. The install settings name it and its credential.
+* Kinds that apply to the whole organization, and `Cluster`, are cluster-scoped. The other kinds are
+  namespaced. The [target design](../architecture/target-design.md) lists each kind.
+* A cluster-scoped kind that others refer to has `spec.allowedNamespaces`. The default allows none.
+* A reference between namespaced resources stays in one namespace. A cluster-scoped resource can
+  refer to any namespace, because the platform team owns it.
+* Fields that take a raw Buildkite ID are refused, except in namespaces that the install settings
+  list.
+
+## Consequences
+
+Good:
+
+* An app team works with ordinary namespace roles.
+* The platform team can see on a `Cluster` which namespaces can use it.
+
+Bad:
+
+* A second organization needs a second install. The custom resource definitions are shared by a
+  Kubernetes cluster, so the second install needs another Kubernetes cluster, or a later decision.
+* Consent by namespace label is only as strong as the control of namespace labels. The label
+  `kubernetes.io/metadata.name` is safe, because Kubernetes sets it.
+* The operator cannot stop a change that an app team makes directly in Buildkite.
+* Consent that ends does not detach a pipeline. The operator reports the resource, and it stops the
+  writes for it.
+
+## Confirmation
+
+* Tests for each kind with a reference show that nothing is sent to Buildkite without consent.
+* A test with only the app team role shows that it cannot write a cluster-scoped kind.
