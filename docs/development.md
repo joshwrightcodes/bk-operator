@@ -69,6 +69,10 @@ kind delete cluster --name bk-operator-smoke
 Never edit `zz_generated.deepcopy.go` or the YAML files in `deploy/helm/bk-operator-crds/templates`,
 and never merge a conflict in them by hand. Rebase, and run `mise run generate`.
 
+`scripts/chart-crds.sh` changes each CRD after controller-gen writes it. It escapes `{{`, which Helm
+would run, and it adds `helm.sh/resource-policy: keep`. Without that annotation, `helm uninstall`
+deletes the CRDs, and Kubernetes then deletes every resource of those kinds.
+
 ## Update a tool
 
 Change the version in `mise.toml`, run `mise lock`, and commit both files. When you update

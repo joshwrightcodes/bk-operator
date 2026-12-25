@@ -14,6 +14,37 @@ chart="deploy/helm/bk-operator"
 helm lint --strict deploy/helm/bk-operator-crds
 helm template crds deploy/helm/bk-operator-crds >/dev/null
 
+# The chart has no CRD before the first kind, so a CRD with the hard cases goes through the same steps:
+# "{{" in each quote style of YAML. Helm has to print the text of the comment, and keep the CRD.
+probe="$(mktemp -d)"
+trap 'rm -rf "${probe:?}"' EXIT
+cp -R deploy/helm/bk-operator-crds "$probe/chart"
+cat >"$probe/chart/templates/probes.yaml" <<'YAML'
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.0.0
+  name: probes.buildkite.wright.codes
+spec:
+  plain: A template, such as {{ matrix.os }}.
+  single: '{{ matrix.os }}: a template.'
+  double: "{{ matrix.os }}\ta template."
+  block: |-
+    {{ matrix.os }} and {{ matrix.arch }}
+YAML
+sed 's|^    controller-gen.*|&\n    helm.sh/resource-policy: keep|' \
+	"$probe/chart/templates/probes.yaml" >"$probe/want.yaml"
+./scripts/chart-crds.sh "$probe/chart/templates"
+helm template crds "$probe/chart" --show-only templates/probes.yaml |
+	grep -v '^# Source: ' >"$probe/got.yaml"
+diff -uB "$probe/want.yaml" "$probe/got.yaml" || {
+	echo "check-deploy: Helm changes a CRD, or does not keep it" >&2
+	exit 1
+}
+echo "check-deploy: Helm prints a CRD unchanged, and keeps it"
+
 for values in "$chart"/ci/good/*.yaml; do
 	helm lint --strict "$chart" -f "$values"
 	helm template bkop "$chart" --namespace bk-operator -f "$values" |

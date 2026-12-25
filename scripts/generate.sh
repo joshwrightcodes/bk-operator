@@ -16,4 +16,5 @@ controller-gen \
 	object:headerFile=scripts/boilerplate.go.txt \
 	crd output:crd:dir=deploy/helm/bk-operator-crds/templates \
 	paths=./api/...
+./scripts/chart-crds.sh deploy/helm/bk-operator-crds/templates
 echo "generate: the deep copy code and the CRDs are written"

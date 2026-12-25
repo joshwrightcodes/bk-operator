@@ -1,1 +1,2 @@
 The CRDs of bk-operator {{ .Chart.AppVersion }} are installed. Install the bk-operator chart next.
+helm uninstall keeps them, because Kubernetes deletes every resource of a CRD that is deleted.
