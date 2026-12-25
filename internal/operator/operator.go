@@ -32,8 +32,6 @@ const leaseName = "bk-operator-leader"
 type Options struct {
 	// HealthAddress serves /healthz and /readyz.
 	HealthAddress string
-	// MetricsAddress serves /metrics over plain HTTP. "0" serves no metrics.
-	MetricsAddress string
 	// LeaderElection makes the replicas compete for a Lease.
 	LeaderElection bool
 	// LeaderElectionNamespace is the namespace of the Lease. Empty means the namespace of the pod.
@@ -61,10 +59,12 @@ func Run(ctx context.Context, cluster *rest.Config, options Options) error {
 	klog.SetLogger(logger)
 
 	manager, err := ctrl.NewManager(cluster, ctrl.Options{
-		Scheme:                  Scheme(),
-		Logger:                  logger,
-		HealthProbeBindAddress:  options.HealthAddress,
-		Metrics:                 metricsserver.Options{BindAddress: options.MetricsAddress},
+		Scheme:                 Scheme(),
+		Logger:                 logger,
+		HealthProbeBindAddress: options.HealthAddress,
+		// controller-runtime serves Prometheus metrics on :8080 by default. The operator will export
+		// its telemetry through OpenTelemetry only, so that endpoint stays off.
+		Metrics:                 metricsserver.Options{BindAddress: "0"},
 		LeaderElection:          options.LeaderElection,
 		LeaderElectionID:        leaseName,
 		LeaderElectionNamespace: options.LeaderElectionNamespace,

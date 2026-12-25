@@ -40,14 +40,9 @@ spec:
           args:
             - --leader-elect
             - --health-probe-bind-address=:8081
-            - --metrics-bind-address={{ if .Values.metrics.enabled }}:{{ .Values.metrics.port }}{{ else }}0{{ end }}
           ports:
             - name: health
               containerPort: 8081
-            {{- if .Values.metrics.enabled }}
-            - name: metrics
-              containerPort: {{ .Values.metrics.port }}
-            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz

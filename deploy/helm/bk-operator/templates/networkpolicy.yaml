@@ -14,10 +14,6 @@ spec:
     - ports:
         - port: 8081
           protocol: TCP
-        {{- if .Values.metrics.enabled }}
-        - port: {{ .Values.metrics.port }}
-          protocol: TCP
-        {{- end }}
   egress:
     - ports:
         - port: 53

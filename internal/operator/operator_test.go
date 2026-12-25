@@ -17,9 +17,8 @@ import (
 // tests cover a manager that starts.
 func TestAnAddressThatCannotBeServedStopsTheOperator(t *testing.T) {
 	err := operator.Run(t.Context(), &rest.Config{Host: "127.0.0.1:1"}, operator.Options{
-		HealthAddress:  "not an address",
-		MetricsAddress: "0",
-		Output:         io.Discard,
+		HealthAddress: "not an address",
+		Output:        io.Discard,
 	})
 	if err == nil || !strings.Contains(err.Error(), "create the manager") {
 		t.Errorf("err = %v, want one about the creation of the manager", err)

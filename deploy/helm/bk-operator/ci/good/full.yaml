@@ -3,9 +3,6 @@ image:
 imagePullSecrets:
   - name: registry
 replicas: 2
-metrics:
-  enabled: true
-  port: 9090
 networkPolicy:
   kubernetes:
     ports: [6443]

@@ -39,8 +39,6 @@ func run(args []string, out, problems io.Writer) int {
 
 	flags.StringVar(&options.HealthAddress, "health-probe-bind-address", ":8081",
 		"the address that serves /healthz and /readyz")
-	flags.StringVar(&options.MetricsAddress, "metrics-bind-address", "0",
-		"the address that serves /metrics over plain HTTP, or 0 to serve no metrics")
 	flags.BoolVar(&options.LeaderElection, "leader-elect", false,
 		"hold a Lease, so that only one replica manages Buildkite")
 	flags.StringVar(&options.LeaderElectionNamespace, "leader-election-namespace", "",

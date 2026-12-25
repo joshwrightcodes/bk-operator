@@ -26,20 +26,6 @@
       }
     },
     "replicas": {"type": "integer", "minimum": 0},
-    "metrics": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": {"type": "boolean"},
-        "port": {
-          "description": "8081 serves the probes.",
-          "type": "integer",
-          "minimum": 1024,
-          "maximum": 65535,
-          "not": {"const": 8081}
-        }
-      }
-    },
     "networkPolicy": {
       "type": "object",
       "additionalProperties": false,

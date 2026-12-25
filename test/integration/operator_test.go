@@ -54,7 +54,7 @@ func startCluster(t *testing.T) *rest.Config {
 
 func TestTheOperatorBecomesReadyHoldsTheLeaseAndStops(t *testing.T) {
 	cluster := startCluster(t)
-	health, metrics := freeAddress(t), freeAddress(t)
+	health := freeAddress(t)
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 
@@ -65,7 +65,6 @@ func TestTheOperatorBecomesReadyHoldsTheLeaseAndStops(t *testing.T) {
 	go func() {
 		done <- operator.Run(ctx, cluster, operator.Options{
 			HealthAddress:           health,
-			MetricsAddress:          metrics,
 			LeaderElection:          true,
 			LeaderElectionNamespace: "default",
 			Output:                  &output,
@@ -90,7 +89,6 @@ func TestTheOperatorBecomesReadyHoldsTheLeaseAndStops(t *testing.T) {
 
 	eventually(t, "the liveness check to pass", func() bool { return answers(t, health, "/healthz") })
 	eventually(t, "the readiness check to pass", func() bool { return answers(t, health, "/readyz") })
-	eventually(t, "the metrics", func() bool { return answers(t, metrics, "/metrics") })
 	eventually(t, "the operator to hold the Lease", func() bool { return holder() != "" })
 
 	stop()

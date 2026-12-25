@@ -12,11 +12,6 @@ imagePullSecrets: []
 # One replica works, and the others wait for its Lease.
 replicas: 1
 
-metrics:
-  # enabled serves /metrics over plain HTTP to any client that can reach the pod.
-  enabled: false
-  port: 8080
-
 # networkPolicy limits the traffic of the pod, where the network plugin of the cluster enforces it.
 networkPolicy:
   enabled: true
