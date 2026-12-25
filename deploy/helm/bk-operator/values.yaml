@@ -21,6 +21,12 @@ networkPolicy:
   kubernetes:
     ports: [443, 6443]
     to: []
+  # buildkite is the Buildkite API. Its addresses can change, so the default allows any address.
+  buildkite:
+    ports: [443]
+    to: []
+  # extraEgress holds more egress rules, for example for an OpenTelemetry Collector.
+  extraEgress: []
 
 resources:
   requests:

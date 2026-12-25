@@ -9,6 +9,14 @@ networkPolicy:
     to:
       - ipBlock:
           cidr: 192.0.2.10/32
+  extraEgress:
+    - ports:
+        - port: 4317
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: telemetry
 podAnnotations:
   example.org/note: text
 podLabels:

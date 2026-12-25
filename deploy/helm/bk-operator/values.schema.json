@@ -31,19 +31,9 @@
       "additionalProperties": false,
       "properties": {
         "enabled": {"type": "boolean"},
-        "kubernetes": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "ports": {
-              "description": "An empty list would open every port.",
-              "type": "array",
-              "minItems": 1,
-              "items": {"type": "integer", "minimum": 1, "maximum": 65535}
-            },
-            "to": {"type": "array", "items": {"type": "object"}}
-          }
-        }
+        "kubernetes": {"$ref": "#/definitions/destination"},
+        "buildkite": {"$ref": "#/definitions/destination"},
+        "extraEgress": {"type": "array", "items": {"type": "object"}}
       }
     },
     "resources": {"type": "object"},
@@ -54,6 +44,19 @@
     "affinity": {"type": "object"}
   },
   "definitions": {
+    "destination": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ports": {
+          "description": "An empty list would open every port.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "integer", "minimum": 1, "maximum": 65535}
+        },
+        "to": {"type": "array", "items": {"type": "object"}}
+      }
+    },
     "stringMap": {"type": "object", "additionalProperties": {"type": "string"}}
   }
 }
