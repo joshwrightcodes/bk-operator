@@ -64,7 +64,9 @@ Convert the Terraform state, and move in batches through observe-only mode.
 3. **Compare.** A batch continues only when each resource reports no difference.
 4. **Release.** The team saves a copy of the state. Then Terraform forgets the batch without a
    destroy.
-5. **Take over.** The team changes the batch to `managementPolicy: Full`.
+5. **Take over.** The team changes the batch to `managementPolicy: Full`. A pipeline changes
+   together with its schedules and team access, or before them. The takeover keeps the archive
+   state.
 
 To go back, the team returns the batch to `ObserveOnly`, and it imports the objects into Terraform.
 For the two token resources, it restores the entries from the saved state instead.

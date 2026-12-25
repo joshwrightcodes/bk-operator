@@ -61,18 +61,22 @@ Record the intent, then prove ownership.
 
 **Create.** The operator MUST save a pending record in the status before it sends a create. When the
 result is unknown, it searches by the key of the kind. It continues only with one match that is
-newer than the record. In any other doubtful case, it stops with the reason `CreateUncertain`.
+newer than the record. In any other doubtful case, it stops with the reason `CreateUncertain`. A
+GraphQL error can arrive with HTTP 200, so the operator treats an error that it does not know as an
+unknown result.
 
 **Adopt.** A resource adopts an object only through `spec.externalID`, and only in a namespace that
-the install settings allow. A create that meets an existing object MUST stop with the reason
-`AlreadyExists`. If two resources claim one object, the first keeps it.
+the install settings allow. An observe-only resource needs the same permission, whether it names an
+ID or a key. A create that meets an existing object MUST stop with the reason `AlreadyExists`. If
+two resources claim one object, the first keeps it.
 
 **Missing.** The operator MUST NOT recreate an object that disappeared. It stops with the reason
 `ExternalObjectMissing`.
 
 **Delete.** `spec.deletionPolicy` is `Archive` by default for pipelines, deployables, and release
 resources, and `Delete` for other kinds. `Orphan` is available on every kind. The operator MUST act
-only on the external ID in the status.
+only on the external ID in the status. An hourly limit for the whole install holds back a mass
+deletion, and the platform team can set it to zero.
 
 The external ID and the pending record are in the status, not in an annotation. A user who can edit
 a resource can edit its annotations, and could point it at another object. The roles in the Helm
@@ -90,10 +94,12 @@ Bad:
 * A person has to resolve each `CreateUncertain` and `ExternalObjectMissing`. Terraform would create
   the missing object at the next apply.
 * A restore of resources without their status loses the IDs. The resources then stop with
-  `AlreadyExists`, or can create a second object for a kind without a unique key.
+  `AlreadyExists`, and a recovery command connects them again. For this, the operator refuses a
+  second object with the same description or label, which Buildkite would allow.
 * A deleted `Pipeline` that comes back meets its archived pipeline, and it needs adoption
   ([Q-03](../product/requirements.md#q-03)).
 * Two installs that manage one organization do not see each other.
+* A planned deletion of many objects takes hours, unless the platform team raises the limit.
 
 ## Confirmation
 

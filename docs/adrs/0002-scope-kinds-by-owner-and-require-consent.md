@@ -59,6 +59,10 @@ Scope each kind by its owner, and put consent in a field of the shared object.
 * A cluster-scoped kind that others refer to has `spec.allowedNamespaces`. The default allows none.
 * A reference between namespaced resources stays in one namespace. A cluster-scoped resource can
   refer to any namespace, because the platform team owns it.
+* A new pipeline MUST name its cluster. Buildkite puts a pipeline without one in the default cluster
+  of the organization, which would skip the consent.
+* A KMS key for signing is a shared object. The install settings list each key with its namespaces,
+  and a resource names an entry.
 * Fields that take a raw Buildkite ID are refused, except in namespaces that the install settings
   list.
 
@@ -71,6 +75,7 @@ Good:
 
 Bad:
 
+* The operator cannot create a pipeline outside a cluster. It can adopt one.
 * A second organization needs a second install. The custom resource definitions are shared by a
   Kubernetes cluster, so the second install needs another Kubernetes cluster, or a later decision.
 * Consent by namespace label is only as strong as the control of namespace labels. The label

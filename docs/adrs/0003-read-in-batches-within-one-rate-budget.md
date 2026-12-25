@@ -81,6 +81,8 @@ Use the cheapest batch for each kind, and one rate budget for the install.
 * Each call to Buildkite MUST go through one budget. The budget reads the `RateLimit-*` and
   `RateLimit-User-*` headers, because an organization can have other limits.
 * Changes of users go first. Drift checks MUST use no more than half of the allowance by default.
+* A setting that needs one request for each object, such as `github_webhooks_enabled`, has its own
+  interval. The default is one day, and only resources that set it are read.
 * The operator MUST read an object on its own before it corrects drift, and before it reports the
   object as missing.
 * The default interval is one hour. The spike of [Q-01](../product/requirements.md#q-01) confirms or changes it.

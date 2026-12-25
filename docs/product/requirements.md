@@ -142,13 +142,14 @@ created, or it stops and says why it cannot. It does not create a second one.
   saves its ID. When the operator starts again. Then Buildkite has one pipeline.
 
 <a id="pr-007"></a>
-**PR-007: Take over an object only with permission.**
+**PR-007: Observe or take over an object only with permission.**
 
 * Requirement: The operator MUST manage an object that it did not create only when the resource
-  names its external ID, and the platform team allows adoption in that namespace.
+  names its external ID, and the platform team allows adoption in that namespace. The same
+  permission MUST apply to an observe-only resource, also when it finds the object by name.
 * Acceptance: Given a namespace without permission. When a user applies a `Pipeline` with the ID, or
-  the slug, of an existing pipeline. Then the operator changes nothing, and the resource gives the
-  reason.
+  the name, of an existing pipeline, with either management policy. Then the operator changes
+  nothing, the status shows no value of that pipeline, and the resource gives the reason.
 
 <a id="pr-008"></a>
 **PR-008: Give each object one owner.** (derived)
@@ -194,6 +195,25 @@ created, or it stops and says why it cannot. It does not create a second one.
 * Acceptance: Given an `OrganizationMembership` without that choice. When a user deletes it. Then
   the member stays, and the resource reports the missing choice.
 
+<a id="pr-026"></a>
+**PR-026: Limit deletions.** (derived)
+
+* Requirement: The operator MUST limit how many objects it deletes or archives in an hour, over the
+  whole install and across restarts. The platform team MUST be able to stop all deletions, and a
+  user MUST be able to keep the object of a resource whose deletion waits.
+* Acceptance: Given 2,000 managed pipelines and a limit of 50. When a user deletes all the
+  resources. Then the operator archives 50 pipelines in the first hour, also if it restarts. When
+  the user then sets the others to `Orphan`. Then no other pipeline is archived.
+
+<a id="pr-027"></a>
+**PR-027: Recover from a restore without a status.** (derived)
+
+* Requirement: After a restore of the resources without their status, the operator MUST NOT create a
+  second object. The project MUST give a way to connect the resources to their objects again.
+* Acceptance: Given one managed object of each kind. When the resources are restored without a
+  status. Then the operator creates nothing. After the recovery procedure, each resource has the
+  external ID that it had before.
+
 ### 5.3 Teams that share an install
 
 <a id="pr-013"></a>
@@ -216,8 +236,11 @@ created, or it stops and says why it cannot. It does not create a second one.
 * Requirement: A namespaced resource MUST NOT use a shared object until that object names the
   namespace. By default, a field that takes a raw Buildkite ID MUST be refused, because it skips
   this check.
+* A new pipeline MUST name its cluster, because Buildkite puts a pipeline without one in the default
+  cluster of the organization. A signing key that the operator holds is a shared object too.
 * Acceptance: Given a `Cluster` that allows only the namespace `payments`. When a `Pipeline` in
-  `search` refers to it. Then the operator creates nothing, and the resource gives the reason.
+  `search` refers to it. Then the operator creates nothing, and the resource gives the reason. A new
+  `Pipeline` that names no cluster is refused too.
 
 ### 5.4 Secrets
 
@@ -236,6 +259,16 @@ created, or it stops and says why it cannot. It does not create a second one.
   before it reports success. It MUST NOT overwrite a Secret that the resource does not own.
 * Acceptance: Given a process that stops after it writes the Secret. When the operator starts again.
   Then the resource becomes ready with the same token, and Buildkite has one token.
+
+<a id="pr-028"></a>
+**PR-028: Give the operator only the access that it needs.** (derived)
+
+* Requirement: The operator MUST NOT have the right to list or watch Secrets. It MUST read only a
+  Secret that carries the opt-in label of the project. The platform team MUST be able to limit the
+  operator to a list of namespaces.
+* Acceptance: A test compares the roles of the Helm chart with the list in the target design. Given
+  a Secret without the label. When a resource refers to it. Then the operator sends nothing to
+  Buildkite.
 
 ### 5.5 Migration from Terraform
 
@@ -317,8 +350,10 @@ Each row is an assumption that no test or answer has confirmed.
 |---|---|---|---|
 | <a id="q-01"></a>Q-01 | What do the batched reads cost for 2,000 pipelines, and which fields does the REST pipeline list return? | [PR-021](#pr-021), [ADR-0003](../adrs/0003-read-in-batches-within-one-rate-budget.md) | A spike on the test organization, before the read cache is built |
 | <a id="q-02"></a>Q-02 | Can the operator use workload identity federation from Kubernetes? | Target design, section 8 | A spike, after Buildkite enables the preview |
-| <a id="q-03"></a>Q-03 | Does an archived pipeline keep its name and its slug? The design assumes that it does. | [PR-007](#pr-007), [PR-009](#pr-009) | A test on the test organization |
+| <a id="q-03"></a>Q-03 | Does an archived pipeline keep its name and its slug? The [Buildkite documentation](https://buildkite.com/docs/apis/rest-api/pipelines) says so for the slug, and the Terraform provider for the name (checked 2026-12-25). | [PR-007](#pr-007), [PR-009](#pr-009) | A test on the test organization |
 | <a id="q-04"></a>Q-04 | Does a read return an object immediately after its create? | [PR-006](#pr-006), [ADR-0004](../adrs/0004-prove-ownership-before-a-write.md) | A test on the test organization |
 | <a id="q-05"></a>Q-05 | Is `buildkite.wright.codes` the right API group? It is hard to change after a release. | Every kind | The owner, before the first release |
 | <a id="q-06"></a>Q-06 | Which of the 34 resources does the current Terraform configuration use? | The order of the work | The owner |
 | <a id="q-07"></a>Q-07 | Are teams available on a Pro test organization? The provider documents them as a Business and Enterprise feature. | [PR-024](#pr-024) | The owner, when the test organization exists |
+| <a id="q-08"></a>Q-08 | What does a create do when the requested slug is in use? Buildkite documents a suffix such as `-1` for a derived slug only. | Target design, section 4.1 | A test on the test organization |
+| <a id="q-09"></a>Q-09 | Which GraphQL errors prove that a mutation changed nothing? | [PR-006](#pr-006) | A test on the test organization |
