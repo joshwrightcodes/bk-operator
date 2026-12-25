@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 The bk-operator Authors
-# Run the integration tests against a real API server and etcd, which setup-envtest downloads.
+# Run the integration tests against a real API server and etcd, which setup-envtest downloads. They
+# run on the oldest and on the newest Kubernetes version that the project supports.
 #
 # Usage: scripts/test-integration.sh [--coverage]
 #
@@ -9,25 +10,42 @@
 #                when the total coverage is below the threshold
 set -euo pipefail
 
-# The version of the API server. setup-envtest checks each download against the index of the
+# mise.toml sets both versions. setup-envtest checks each download against the index of the
 # controller-tools project.
-readonly KUBERNETES="1.37.0"
+readonly OLDEST="${KUBERNETES_OLDEST:?run mise run integration}"
+readonly NEWEST="${KUBERNETES_NEWEST:?run mise run integration}"
 # The lowest total coverage, in percent, that passes. Raise it when the total rises.
 readonly THRESHOLD=80
 
 cd "$(git rev-parse --show-toplevel)"
 
-KUBEBUILDER_ASSETS="$(setup-envtest use "$KUBERNETES" --bin-dir "$PWD/build/envtest" -p path)"
-export KUBEBUILDER_ASSETS
+use_version() {
+	KUBEBUILDER_ASSETS="$(setup-envtest use "$1" --bin-dir "$PWD/build/envtest" -p path)"
+	export KUBEBUILDER_ASSETS
+	echo "integration: Kubernetes $1"
+}
+
+run_integration() {
+	use_version "$1"
+	go test -race -count=1 -tags integration ./test/integration/...
+}
 
 case "${1:-}" in
-"") exec go test -race -count=1 -tags integration ./test/integration/... ;;
+"")
+	run_integration "$OLDEST"
+	run_integration "$NEWEST"
+	exit
+	;;
 --coverage) ;;
 *)
 	echo "usage: scripts/test-integration.sh [--coverage]" >&2
 	exit 2
 	;;
 esac
+
+# One version is enough for the coverage, because both run the same tests.
+run_integration "$OLDEST"
+use_version "$NEWEST"
 
 # -coverpkg counts the statements that a test of another package runs, because the integration tests
 # cover the manager. The generated code is left out.

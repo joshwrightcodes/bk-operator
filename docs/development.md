@@ -29,7 +29,7 @@ kubelet refuses cgroup v1.
 | `mise run check-deploy` | Check the Helm charts |
 | `mise run snapshot` | Build the release archives and the image, without publishing |
 | `mise run smoke` | Install the charts on a kind cluster |
-| `mise run check` | Run every gate that needs no Docker |
+| `mise run check` | Run the fast gates. CI also runs `check-generate`, `coverage`, `vuln`, `snapshot`, and `smoke`. |
 | `mise run ci` | Run what the CI jobs run |
 
 ## Run the operator
@@ -37,10 +37,10 @@ kubelet refuses cgroup v1.
 The operator uses `KUBECONFIG`, then the service account of its pod, then `~/.kube/config`:
 
 ```sh
-go run ./cmd/bk-operator
+mise x -- go run ./cmd/bk-operator
 ```
 
-`go run ./cmd/bk-operator -help` lists the flags.
+`mise x -- go run ./cmd/bk-operator -help` lists the flags.
 
 To look at an install in a cluster, keep the cluster of the smoke test:
 
@@ -72,6 +72,12 @@ and never merge a conflict in them by hand. Rebase, and run `mise run generate`.
 `scripts/chart-crds.sh` changes each CRD after controller-gen writes it. It escapes `{{`, which Helm
 would run, and it adds `helm.sh/resource-policy: keep`. Without that annotation, `helm uninstall`
 deletes the CRDs, and Kubernetes then deletes every resource of those kinds.
+
+## Kubernetes versions
+
+`KUBERNETES_OLDEST` and `KUBERNETES_NEWEST` in `mise.toml` are the versions that the tests run on.
+When Kubernetes ends the support of a minor version, change `KUBERNETES_OLDEST` and the
+`kubeVersion` of the operator chart together.
 
 ## Update a tool
 

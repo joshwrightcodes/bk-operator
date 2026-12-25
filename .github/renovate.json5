@@ -14,7 +14,26 @@
       ],
       datasourceTemplate: "docker",
     },
+    {
+      // The oldest and the newest Kubernetes version of the tests.
+      customType: "regex",
+      managerFilePatterns: ["/^mise\\.toml$/"],
+      matchStrings: [
+        "KUBERNETES_(?<depName>OLDEST|NEWEST) = \"(?<currentValue>[0-9.]+)\"",
+      ],
+      packageNameTemplate: "envtest",
+      datasourceTemplate: "custom.envtest",
+      extractVersionTemplate: "^v(?<version>.+)$",
+    },
   ],
+  customDatasources: {
+    // The API servers that setup-envtest can download. Kubernetes itself has more releases.
+    envtest: {
+      defaultRegistryUrlTemplate: "https://raw.githubusercontent.com/kubernetes-sigs/controller-tools/HEAD/envtest-releases.yaml",
+      format: "yaml",
+      transformTemplates: ['{"releases": [$keys(releases).{"version": $}]}'],
+    },
+  },
   timezone: "Australia/Sydney",
   schedule: ["* 6-9 * * 1"],
   prConcurrentLimit: 5,
@@ -32,6 +51,19 @@
       // A module update changes the binary, so it is a fix.
       matchManagers: ["gomod"],
       semanticCommitType: "fix",
+    },
+    {
+      // Renovate leaves indirect modules alone by default, and they are in the binary too.
+      matchManagers: ["gomod"],
+      matchDepTypes: ["indirect"],
+      enabled: true,
+    },
+    {
+      // A new major version has a new module path, so only the direct dependency can move it.
+      matchManagers: ["gomod"],
+      matchDepTypes: ["indirect"],
+      matchUpdateTypes: ["major"],
+      enabled: false,
     },
     {
       matchManagers: ["gomod"],
@@ -53,8 +85,23 @@
     },
     {
       matchManagers: ["custom.regex"],
+      matchDatasources: ["docker"],
       semanticCommitType: "fix",
       groupName: "release base image",
+    },
+    {
+      // The list of envtest has no release timestamps, so the seven days would hold every version.
+      matchDatasources: ["custom.envtest"],
+      semanticCommitType: "test",
+      minimumReleaseAgeBehaviour: "timestamp-optional",
+    },
+    {
+      // A new oldest minor version drops support for a version, so a person changes it, with
+      // kubeVersion of the chart.
+      matchDatasources: ["custom.envtest"],
+      matchDepNames: ["OLDEST"],
+      matchUpdateTypes: ["major", "minor"],
+      enabled: false,
     },
     {
       // Distroless images have no release timestamp, so the seven days would hold every digest.

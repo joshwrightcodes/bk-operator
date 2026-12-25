@@ -8,7 +8,9 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-readonly KUBERNETES="1.37.0"
+# mise.toml sets both versions.
+readonly OLDEST="${KUBERNETES_OLDEST:?run mise run check-deploy}"
+readonly NEWEST="${KUBERNETES_NEWEST:?run mise run check-deploy}"
 chart="deploy/helm/bk-operator"
 
 helm lint --strict deploy/helm/bk-operator-crds
@@ -47,9 +49,18 @@ echo "check-deploy: Helm prints a CRD unchanged, and keeps it"
 
 for values in "$chart"/ci/good/*.yaml; do
 	helm lint --strict "$chart" -f "$values"
-	helm template bkop "$chart" --namespace bk-operator -f "$values" |
-		kubeconform -strict -summary -kubernetes-version "$KUBERNETES" -
+	for version in "$OLDEST" "$NEWEST"; do
+		helm template bkop "$chart" --namespace bk-operator --kube-version "$version" -f "$values" |
+			kubeconform -strict -summary -kubernetes-version "$version" -
+	done
 done
+
+# kubeVersion of the chart and the oldest tested version have to name the same minor version.
+minor="${OLDEST%.*}"
+grep -qF "kubeVersion: \">=$minor.0-0\"" "$chart/Chart.yaml" || {
+	echo "check-deploy: kubeVersion of $chart is not the minor version of KUBERNETES_OLDEST, $minor" >&2
+	exit 1
+}
 
 # Each bad file has to fail on the schema. A lint that passes, or that fails for another reason, means
 # that the schema lost a rule.

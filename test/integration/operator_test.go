@@ -102,8 +102,14 @@ func TestTheOperatorBecomesReadyHoldsTheLeaseAndStops(t *testing.T) {
 		t.Fatalf("the operator did not stop\n%s", output.String())
 	}
 
-	if got := holder(); got != "" {
-		t.Errorf("%q still holds the Lease after a clean stop", got)
+	// holder hides a failed read, and here an empty holder means success, so this reads on its own.
+	var released coordinationv1.Lease
+	if err := reader.Get(t.Context(), key, &released); err != nil {
+		t.Fatalf("read the Lease after the stop: %v", err)
+	}
+
+	if got := released.Spec.HolderIdentity; got != nil && *got != "" {
+		t.Errorf("%q still holds the Lease after a clean stop", *got)
 	}
 }
 

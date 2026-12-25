@@ -41,6 +41,12 @@ ruff = "0.17.6"
 "aqua:rhysd/actionlint" = "1.7.12"
 zizmor = "1.32.0"
 
+# The oldest and the newest Kubernetes minor version that the project supports, for the integration
+# tests and the schemas of the charts. kubeVersion of the operator chart holds the oldest one too.
+[env]
+KUBERNETES_OLDEST = "1.36.2"
+KUBERNETES_NEWEST = "1.38.0"
+
 [tasks.build]
 description = "Compile every package, and build the operator binary"
 run = ["go build ./...", "go build -trimpath -o . ./cmd/bk-operator"]
@@ -90,8 +96,8 @@ shfmt -i 0 -d $shell
 ruff check --no-cache $python
 ruff format --check --no-cache $python
 actionlint
-# --offline runs the audits that work without the GitHub API.
-zizmor --offline .github/workflows
+# --offline runs the audits that work without the GitHub API. .github also holds the composite action.
+zizmor --offline .github
 '''
 
 [tasks.test]
@@ -160,7 +166,7 @@ description = "Install the charts on a kind cluster, and wait for the operator t
 run = "./scripts/smoke.sh"
 
 [tasks.check]
-description = "Run every gate that needs no Docker, before a pull request"
+description = "Run the fast gates, before a pull request. CI runs more: see the task ci"
 depends = ["check-docs", "check-commits", "check-deploy", "check-tidy", "check-lock", "lint",
            "lint-format", "lint-config", "lint-scripts", "test", "test-scripts"]
 
