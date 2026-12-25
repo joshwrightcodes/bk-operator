@@ -6,6 +6,12 @@ replicas: 2
 metrics:
   enabled: true
   port: 9090
+networkPolicy:
+  kubernetes:
+    ports: [6443]
+    to:
+      - ipBlock:
+          cidr: 192.0.2.10/32
 podAnnotations:
   example.org/note: text
 podLabels:

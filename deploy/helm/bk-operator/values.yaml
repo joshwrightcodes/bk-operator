@@ -17,6 +17,16 @@ metrics:
   enabled: false
   port: 8080
 
+# networkPolicy limits the traffic of the pod, where the network plugin of the cluster enforces it.
+networkPolicy:
+  enabled: true
+  # kubernetes is the API server. Most plugins see the port of the server itself, and not the port of
+  # the Service: 6443 on many clusters, and 443 on many managed ones. "to" takes NetworkPolicy peers,
+  # such as the address of the server. Without peers, any address is allowed on these ports.
+  kubernetes:
+    ports: [443, 6443]
+    to: []
+
 resources:
   requests:
     cpu: 50m

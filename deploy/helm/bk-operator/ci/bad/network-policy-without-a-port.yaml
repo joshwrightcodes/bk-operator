@@ -1,0 +1,3 @@
+networkPolicy:
+  kubernetes:
+    ports: []
