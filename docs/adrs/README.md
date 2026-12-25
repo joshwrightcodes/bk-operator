@@ -47,3 +47,5 @@ The decision of an accepted record does not change. A new record replaces it.
 | [ADR-0005](0005-migrate-from-terraform-state-in-observe-only-mode.md) | Migrate from Terraform state, in observe-only mode | proposed |
 | [ADR-0006](0006-serve-one-organization-from-each-install.md) | Serve one organization from each install | proposed |
 | [ADR-0007](0007-archive-or-delete-by-default-within-a-limit.md) | Archive or delete by default, within a limit | proposed |
+| [ADR-0008](0008-install-the-definitions-from-their-own-chart.md) | Install the definitions from their own chart, and keep them | proposed |
+| [ADR-0009](0009-rotate-cluster-tokens-in-place-with-an-overlap.md) | Rotate cluster tokens in place, with an overlap | proposed |

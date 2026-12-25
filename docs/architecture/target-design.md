@@ -80,7 +80,8 @@ in the wrong organization.
 **Implements.** [PR-002](../product/requirements.md#pr-002), [PR-029](../product/requirements.md#pr-029), [PR-031](../product/requirements.md#pr-031)
 
 When Kubernetes deletes a custom resource definition, it deletes each resource of that kind. Each
-finalizer would then delete an object in Buildkite. These rules prevent it:
+finalizer would then delete an object in Buildkite. These rules prevent it, and [ADR-0008](../adrs/0008-install-the-definitions-from-their-own-chart.md) gives the
+reasons:
 
 * The definitions have their own chart, `bk-operator-crds`. They are templates, because Helm does
   not upgrade a definition in a `crds/` directory. Each one has the annotation
@@ -88,9 +89,13 @@ finalizer would then delete an object in Buildkite. These rules prevent it:
 * Before each deletion in Buildkite, the operator reads the definition of the kind. If Kubernetes is
   deleting the definition, the operator handles the resource as `Orphan`. If the read fails, it
   waits.
-* A preview kind has a definition only after the platform team turns it on in both charts. When the
-  team turns it off, the definition stays, and the operator stops the controller of the kind. The
-  resources keep their finalizers, so a deleted one waits until the kind is on again.
+* Both charts have the value `previews`, a list of kinds. The chart of the definitions renders a
+  preview definition only if its list names the kind. The operator starts the controller only if its
+  own list names the kind and the definition exists. If the definition is missing, the operator
+  records an error, and the other kinds work.
+* When the team removes a kind from the lists, the definition stays because of `keep`, and the
+  operator stops the controller of the kind. The resources keep their finalizers, so a deleted one
+  waits until the kind is on again. Helm does not update the definition until then.
 
 | Task | Steps |
 |---|---|
@@ -501,16 +506,6 @@ cluster or organization, such as `AgentToken` and `ClusterMaintainer`.
 If a Secret with a one-time value is lost, the operator reports it. The value cannot come back, so
 the user replaces the resource.
 
-The operator does not rotate a token. Buildkite sets `expires_at` only when it creates the token. To
-replace a token with an overlap, a user does these steps before the expiry:
-
-1. Create a second resource, with another name, description, and Secret.
-2. Point each consumer to the new Secret, and wait until no agent uses the old token.
-3. Delete the first resource. The operator revokes the old token.
-
-After the expiry, the resource reports `Ready=False` with `TokenExpired`, not
-`ExternalObjectMissing`. A metric gives the time until the expiry of each token.
-
 `Pipeline.spec.signing` names a KMS key from `signing.keys`, or a JWKS in a Secret of its own
 namespace. The operator signs with its own cloud credentials, so a key ID in the spec would let an
 app team use every key that the operator can use. An entry of `signing.keys` works only in the
@@ -518,6 +513,56 @@ namespaces that it allows. A user cannot write a key ID in a resource.
 
 The operator signs again when the steps, the repository, or the key changes. It compares the steps
 without their signatures, and it checks separately that the signature is the one that it wrote.
+
+### 7.1 Token rotation
+
+**Implements.** [PR-032](../product/requirements.md#pr-032)
+
+`ClusterAgentToken` has an optional rotation policy. [ADR-0009](../adrs/0009-rotate-cluster-tokens-in-place-with-an-overlap.md) gives the reasons.
+
+```yaml
+spec:
+  rotation:
+    validFor: 2160h             # the life of each token, 24h or more
+    renewBefore: 336h           # the time before the expiry when the next token is created
+    gracePeriod: 24h            # how long the old token stays valid after the Secret changes
+```
+
+A CEL rule requires `gracePeriod` < `renewBefore` < `validFor`. It also refuses a policy together
+with `expiresAt` or with `ObserveOnly`. A change of the policy applies to the next token, because
+Buildkite cannot change the expiry of a token ([Buildkite documentation](https://buildkite.com/docs/apis/rest-api/clusters/agent-tokens), checked 2026-12-25).
+
+A token is due at `renewBefore` ahead of its expiry, or ahead of the end of `validFor` from its
+`created_at`, whichever is first. A token without an expiry, or with a long one, therefore gets the
+policy too. When a token is due, the operator does these steps:
+
+1. Do steps 1 to 3 of section 5.2, with the expiry of the new token. The search ignores the tokens
+   whose IDs are in the status. The Secret has to belong to the resource.
+2. Write the new value to the same key of the Secret, with the new external ID in its annotation.
+3. In one write of the status, set `externalID` to the new token, move the old one to
+   `status.retiringTokens` with the time of its revocation, and remove `pendingCreate`.
+4. At that time, revoke the old token, and remove it from the list. A 404 counts as done.
+
+If the operator stops, it continues from the status and the annotation, as in section 5.2. If the
+new value is lost, it stops with `CreateUncertain`. The current token stays valid, so the resource
+stays `Ready=True` until the expiry, with `Synced=False`. A person revokes the lost token and clears
+the state.
+
+* The revocation counts in `deletion.maxPerHour`. If it is held, the old token still ends at its
+  expiry.
+* It revokes the token only, not the access of its agents. Buildkite keeps connected agents, and it
+  refuses new ones ([Buildkite documentation](https://buildkite.com/docs/agent/self-hosted/tokens), checked 2026-12-25).
+* Each consumer has to read the Secret again within the grace period. A mounted Secret does this
+  alone. A program that read the value once needs a restart before it registers again.
+* A deleted resource also revokes the tokens in `status.retiringTokens`. With `Orphan`, all stay.
+* A token that a person revoked in Buildkite reports `ExternalObjectMissing`, and it is not rotated.
+
+Without a policy, a token with `expiresAt` reports `Ready=False` with `TokenExpired` after its
+expiry, not `ExternalObjectMissing`. To replace it, or an `AgentToken`, with an overlap, a user
+creates a second resource with another name, description, and Secret. The user points each consumer
+to the new Secret, and then deletes the first resource.
+
+A metric gives the time until the expiry of each token, and an event records each rotation.
 
 ## 8. Authentication
 
@@ -627,7 +672,7 @@ its acceptance tests. This project does the same.
 * Each kind passes the same cases: create, no change, drift, update, refused change, delete, orphan,
   adopt, adopt without permission, two
   resources for one object, observe-only, stop during a create, missing object, lost status,
-  held deletion, a GraphQL error with HTTP 200, and a 429.
+  held deletion, a rotation that stops after each step, a GraphQL error with HTTP 200, and a 429.
 * Live tests use a name prefix, and a sweeper deletes objects older than 24 hours. One run uses the
   organization at a time. A second token without administrator rights covers permission errors.
 * The test organization is not on the Enterprise plan. Pipeline templates and new EventBridge,

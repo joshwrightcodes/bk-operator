@@ -84,8 +84,8 @@ Non-goals:
 * The list data sources of the Terraform provider, such as `pipelines` and `teams`. A resource can
   look up one object ([PR-018](#pr-018)), but no resource returns a list.
 * A resource for each build or job.
-* Automatic rotation of an agent token. A token with an expiry needs a second resource before its
-  end. The target design gives the procedure.
+* Automatic rotation of an unclustered agent token. Buildkite gives it no expiry.
+  [PR-032](#pr-032) covers the tokens of a cluster.
 * A lock between two installs that manage the same organization. Buildkite gives no place to record
   an owner that covers every kind.
 
@@ -130,6 +130,11 @@ the team revokes the old token.
 **J9: Recover after a restore.** The platform team restores the resources into a new Kubernetes
 cluster, without their status. No resource creates an object. The team runs the recovery command,
 checks its list, and confirms it. Each resource then manages the object that it had before.
+
+**J10: Rotate an agent token.** The platform team sets a rotation policy on a `ClusterAgentToken`.
+Before the token expires, the operator creates a new one and puts it in the same Secret. Agents that
+start later use the new token. After the grace period, the operator revokes the old one. If the
+operator cannot create the new token, the old token stays valid, and the resource gives the reason.
 
 ## 5. Requirements
 
@@ -179,7 +184,7 @@ checks its list, and confirms it. Each resource then manages the object that it 
 
 * Requirement: The operator MUST refuse a change to a field that Buildkite cannot update. It MUST
   NOT delete an object and create it again to apply a change. The webhook of a pipeline is the only
-  exception, because it holds no state.
+  exception, because it holds no state. A rotation ([PR-032](#pr-032)) is not a change of this type.
 * Source: derived from [PR-006](#pr-006) and [PR-009](#pr-009): a replacement loses the builds or the token of an
   object. Status: `proposed`.
 * Acceptance: Given a `ClusterQueue`. When a user changes `spec.key`. Then the API server rejects
@@ -371,6 +376,19 @@ checks its list, and confirms it. Each resource then manages the object that it 
 * Acceptance: Given a running operator. When the platform team replaces the token, and the old one
   is revoked 5 minutes later. Then the operator sends each later request with the new token, and no
   request is refused.
+
+<a id="pr-032"></a>
+**PR-032: Rotate the token of a cluster.**
+
+* Requirement: A `ClusterAgentToken` MUST accept a rotation policy. With it, the operator MUST
+  create the next token before the current one expires, and write it to the same Secret. It MUST
+  keep the old token valid for the grace period of the policy, and then revoke it. Without a policy,
+  the operator MUST NOT rotate a token.
+* Source: the decision of the owner on token rotation (2026-12-25). Status: `proposed`.
+* Acceptance: Given a token with a rotation policy. When its renewal time comes. Then the Secret has
+  a new value, and both tokens are valid until the end of the grace period. After it, only the new
+  token is valid. The result is the same when the operator stops after any step, or the resource
+  reports `CreateUncertain` and the old token is still valid.
 
 ### 5.5 Migration from Terraform
 
