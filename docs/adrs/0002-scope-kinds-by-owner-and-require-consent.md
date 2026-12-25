@@ -9,9 +9,9 @@ decision-makers: Josh Wright
 ## Summary
 
 A platform team and app teams share one install, and one Buildkite credential serves all of them.
-Buildkite therefore cannot tell the teams apart, and the operator has to. The decision has three
-parts. An install serves one organization. The platform team owns cluster-scoped kinds, and app
-teams own namespaced kinds. A shared object names the namespaces that can use it.
+Buildkite therefore cannot tell the teams apart, and the operator has to. The decision has two
+parts. The platform team owns cluster-scoped kinds, and app teams own namespaced kinds. A shared
+object names the namespaces that can use it.
 
 ## Context
 
@@ -21,8 +21,22 @@ rules. Each write looks the same to Buildkite, so its permissions do not limit a
 A pipeline in a Buildkite cluster can use the queues of that cluster, and it can reach its secrets.
 A reference from a pipeline to a cluster is therefore a grant of access, not only a link.
 
-The owner decided on 2026-12-24 that one install manages one organization, and that both teams use
-the operator ([PR-013](../product/requirements.md#pr-013), [PR-014](../product/requirements.md#pr-014)).
+The owner decided on 2026-12-24 that both teams use the operator ([PR-014](../product/requirements.md#pr-014)).
+
+## Goals and non-goals
+
+Goals:
+
+* **Normal namespace roles.** An app team needs no cluster-wide right ([PR-014](../product/requirements.md#pr-014)).
+* **One declaration.** Two namespaces cannot declare the same organization object.
+* **No access to other teams.** A reference gives no access that the platform team did not allow
+  ([PR-015](../product/requirements.md#pr-015)).
+* **Few kinds.** The platform team learns and grants as few kinds as possible.
+
+Non-goals:
+
+* The number of organizations in an install, which [PR-013](../product/requirements.md#pr-013) sets.
+* Permission to adopt an existing object.
 
 ## Options considered
 
@@ -44,16 +58,17 @@ platform team owns the shared objects, so a field is enough.
 
 | Goal | All namespaced | All cluster-scoped | No consent | Consent field | Grant kind |
 |---|---|---|---|---|---|
-| App teams use normal namespace roles | Yes | No | Yes | Yes | Yes |
-| One declaration for each organization object | No | Yes | Yes | Yes | Yes |
-| No access to the clusters of other teams | No | No | No | Yes | Yes |
+| Normal namespace roles | Yes | No | Yes | Yes | Yes |
+| One declaration | No | Yes | Yes | Yes | Yes |
+| No access to other teams | No | No | No | Yes | Yes |
 | Few kinds | Yes | Yes | Yes | Yes | No |
 
 ## Decision
 
-Scope each kind by its owner, and put consent in a field of the shared object.
+Scope each kind by its owner, and put consent in a field of the shared object. Only the two options
+with consent meet the goal "No access to other teams". The field needs one kind less than the grant,
+and the platform team owns every shared object, so the grant kind gives nothing more.
 
-* An install MUST serve one organization. The install settings name it and its credential.
 * Kinds that apply to the whole organization, and `Cluster`, are cluster-scoped. The other kinds are
   namespaced. The [target design](../architecture/target-design.md) lists each kind.
 * A cluster-scoped kind that others refer to has `spec.allowedNamespaces`. The default allows none.
@@ -76,8 +91,6 @@ Good:
 Bad:
 
 * The operator cannot create a pipeline outside a cluster. It can adopt one.
-* A second organization needs a second install. The custom resource definitions are shared by a
-  Kubernetes cluster, so the second install needs another Kubernetes cluster, or a later decision.
 * Consent by namespace label is only as strong as the control of namespace labels. The label
   `kubernetes.io/metadata.name` is safe, because Kubernetes sets it.
 * The operator cannot stop a change that an app team makes directly in Buildkite.

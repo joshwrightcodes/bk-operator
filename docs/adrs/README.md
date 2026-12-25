@@ -6,13 +6,23 @@ design holds the mechanism.
 ## Format
 
 The front matter has `status`, `date`, and `decision-makers`. The body has these sections: Summary,
-Context, Options considered, Decision, Consequences, and Confirmation. Keep a record to about 100
-lines.
+Context, Goals and non-goals, Options considered, Decision, Consequences, and Confirmation. The
+comparison table uses the names of the goals. Keep a record to about 100 lines.
 
 * The file name is a four-digit number and an imperative phrase, in lowercase with dashes.
 * A fact that can change has the date of its check.
 * An assumption without a test links to its open question in the
   [requirements](../product/requirements.md#6-open-questions).
+* A record refers only to earlier records.
+
+## Conventions
+
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT",
+"RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in these records are to be
+interpreted as described in BCP 14 [RFC 2119] [RFC 8174] when, and only when, they appear in
+all capitals, as shown here.
+
+The records use these key words only for hard constraints that the decision sets.
 
 ## Lifecycle
 
@@ -21,7 +31,8 @@ lines.
 | `proposed` | In review. |
 | `accepted` | The decision-maker approved it. Only the decision-maker sets this status. |
 | `rejected` | The decision-maker refused it. |
-| `superseded by ADR-NNNN` | A newer record replaces it. |
+| `deprecated` | The decision no longer applies, and no record replaces it. |
+| `superseded by ADR-NNNN` | A newer record replaces it. The newer record has `supersedes: ADR-NNNN`. |
 
 The decision of an accepted record does not change. A new record replaces it.
 
@@ -34,3 +45,5 @@ The decision of an accepted record does not change. A new record replaces it.
 | [ADR-0003](0003-read-in-batches-within-one-rate-budget.md) | Read in batches, within one rate budget | proposed |
 | [ADR-0004](0004-prove-ownership-before-a-write.md) | Prove ownership before a write | proposed |
 | [ADR-0005](0005-migrate-from-terraform-state-in-observe-only-mode.md) | Migrate from Terraform state, in observe-only mode | proposed |
+| [ADR-0006](0006-serve-one-organization-from-each-install.md) | Serve one organization from each install | proposed |
+| [ADR-0007](0007-archive-or-delete-by-default-within-a-limit.md) | Archive or delete by default, within a limit | proposed |

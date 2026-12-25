@@ -38,13 +38,42 @@ These figures compare a pass over 2,000 pipelines. They are calculations, not me
 | GraphQL, with the fields and two teams of each pipeline | About 24,000 points, five windows | 40% |
 | GraphQL, plain fields only | About 2,000 points | 3% |
 | REST list of schedules, one request for each pipeline | 2,000 requests | 67% |
+| **The chosen mix:** REST list, and GraphQL for plain fields, two teams, and one schedule | 20 requests and about 20,000 points | Less than 1%, and 33% |
 
-The 24,000 points come from about 12 objects for a pipeline: the pipeline, its cluster, repository,
-provider, settings, steps, and team list, and the entries of two teams.
+The chosen mix costs `5 + 2t + s` points for a pipeline with `t` teams and `s` schedules: one for
+the pipeline, two for each of the two connections, two for each team, and one for each schedule.
+This follows the example of Buildkite, which counts `edges` once for a connection. If Buildkite
+counts each edge, the cost is `4 + 3t + 2s`, and the pass costs 24,000 points, or 40%.
+
+Half of the allowance is 30,000 points an hour, or 15 for each pipeline. An hourly pass with two
+teams therefore stops fitting above 6 schedules for each pipeline, or above 2 if each edge counts.
+Other kinds, such as test suites and registries, use the same allowance. If a pass does not fit, it
+takes longer than the interval, and the drift checks do not use more than their share. Two changes
+can lower the cost: a longer interval for child objects, and a REST list of the pipelines of each
+team. The spike of [Q-01](../product/requirements.md#q-01) measures the formula first.
+
+The 24,000 points of the full GraphQL read come from about 12 objects for a pipeline: the pipeline,
+its cluster, repository, provider, settings, steps, and team list, and the entries of two teams.
 
 The REST list is cheap, but its documented example leaves out some fields. The YAML steps, the tags,
 and the cluster are among them. The client library of Buildkite has these three fields, but it does
 not have `allow_rebuilds`, `color`, or `emoji`. GraphQL returns those as plain fields.
+
+## Goals and non-goals
+
+Goals:
+
+* **Half of the allowance.** Drift checks of 2,000 pipelines, with their teams and schedules, use at
+  most half of each allowance ([PR-021](../product/requirements.md#pr-021)).
+* **Every kind.** The read path covers each of the 34 resources ([PR-001](../product/requirements.md#pr-001)).
+* **No Enterprise plan.** The read path works on the test organization ([PR-024](../product/requirements.md#pr-024)).
+* **One client style.** A contributor learns one way to call Buildkite. This goal is the least
+  important one.
+
+Non-goals:
+
+* The order of the changes that users make.
+* A cache that outlives a restart.
 
 ## Options considered
 
@@ -66,14 +95,16 @@ stays necessary for missed events.
 
 | Goal | Each object | GraphQL only | REST only | Cheapest batch | Events |
 |---|---|---|---|---|---|
-| 2,000 pipelines within half of the allowance | No | Partly | Partly | Yes | Yes |
-| Covers every kind | Yes | No | No | Yes | No |
-| Works without Enterprise | Yes | Yes | Yes | Yes | No |
+| Half of the allowance | No | Partly | Partly | Yes | Yes |
+| Every kind | Yes | No | No | Yes | No |
+| No Enterprise plan | Yes | Yes | Yes | Yes | No |
 | One client style | No | Yes | Yes | No | No |
 
 ## Decision
 
-Use the cheapest batch for each kind, and one rate budget for the install.
+Use the cheapest batch for each kind, and one rate budget for the install. It is the only option
+that covers every kind within half of the allowance and needs no Enterprise plan. A second client
+style is an acceptable cost, because the adapter hides it.
 
 * The operator MUST read pipelines, clusters, teams, and other organization objects through REST
   lists where the list returns the fields. It uses a GraphQL query of plain fields for the rest.

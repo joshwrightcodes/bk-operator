@@ -32,6 +32,22 @@ Terraform 1.7 and later can forget a resource with a `removed` block and `destro
 block takes a whole resource, not one key of a `for_each`. For one key, `terraform state rm` is
 necessary.
 
+## Goals and non-goals
+
+Goals:
+
+* **Keeps each object.** No object is created, deleted, or archived ([PR-020](../product/requirements.md#pr-020)).
+* **Keeps the links.** A manifest refers to its cluster and its teams by reference, not by a raw ID
+  ([PR-019](../product/requirements.md#pr-019)).
+* **Keeps the token values.** Agents continue with the tokens that they have ([PR-017](../product/requirements.md#pr-017)).
+* **Finds unmanaged objects.** The result shows the objects that Terraform does not know. This goal
+  is the least important one.
+
+Non-goals:
+
+* Objects that only the Buildkite interface manages.
+* A migration from another tool.
+
 ## Options considered
 
 **Convert the state.** The state has the IDs, the links, and the one-time values. The command needs
@@ -55,7 +71,9 @@ and token changes.
 
 ## Decision
 
-Convert the Terraform state, and move in batches through observe-only mode.
+Convert the Terraform state, and move in batches through observe-only mode. The state is the only
+source that keeps the token values, and it also keeps the objects and the links. Objects that
+Terraform does not know are outside the migration.
 
 1. **Convert.** `bk-migrate` reads the output of `terraform show -json`. It writes a manifest for
    each object, with `managementPolicy: ObserveOnly` and the external ID. A mapping file gives the
@@ -64,9 +82,10 @@ Convert the Terraform state, and move in batches through observe-only mode.
 3. **Compare.** A batch continues only when each resource reports no difference.
 4. **Release.** The team saves a copy of the state. Then Terraform forgets the batch without a
    destroy.
-5. **Take over.** The team changes the batch to `managementPolicy: Full`. A pipeline changes
-   together with its schedules and team access, or before them. The takeover keeps the archive
-   state.
+5. **Take over.** The platform team allows the namespace to adopt the external IDs of the batch,
+   from a list that `bk-migrate` writes. The team changes the batch to `managementPolicy: Full`. A
+   pipeline changes together with its schedules and team access, or before them. The takeover keeps
+   the archive state.
 
 To go back, the team returns the batch to `ObserveOnly`, and it imports the objects into Terraform.
 For the two token resources, it restores the entries from the saved state instead.

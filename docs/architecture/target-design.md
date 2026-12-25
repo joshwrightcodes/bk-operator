@@ -54,18 +54,52 @@ to one process.
 |---|---|---|
 | `organization` | The slug of the Buildkite organization | Required |
 | `credentials.secretName` | The Secret with the API token, in the namespace of the operator | Required |
-| `adoption.allowedNamespaces` | The namespaces that can observe or adopt an existing object | None |
+| `observe.allowedNamespaces` | The namespaces that can observe an existing object | None |
+| `adoption.allowed` | For each namespace, the external IDs that it can adopt | None |
 | `rawIDs.allowedNamespaces` | The namespaces that can use raw Buildkite IDs in references | None |
 | `watchNamespaces` | The namespaces that the operator reads | All |
 | `drift.interval` | The time between two checks of an object | 1 hour |
 | `drift.detailInterval` | The time between two checks of a setting that needs its own request | 24 hours |
 | `drift.maxShare` | The largest part of the API allowance for drift checks | 50% |
 | `deletion.maxPerHour` | The most objects that the operator deletes or archives in an hour. `0` stops all deletions. | 50 |
+| `deletion.orphanAll` | If true, every deletion leaves its Buildkite object in place | `false` |
 | `signing.keys` | The KMS keys that pipelines can sign with. Each has a name, a key, and its `allowedNamespaces`. | None |
 | `previews` | The preview kinds that are on | None |
 
-These settings are Helm values. Cluster-scoped resources do not need the two namespace lists,
-because only the platform team can write them.
+These settings are Helm values, and the chart writes them to a ConfigMap. The operator reads the two
+permission lists and the deletion settings again when the file changes, without a restart.
+Cluster-scoped resources do not need the permissions for namespaces, because only the platform team
+can write them.
+
+The operator records the organization in a ConfigMap at its first start. It stops at a later start
+if the setting names another one ([ADR-0006](../adrs/0006-serve-one-organization-from-each-install.md)), because each resource would then look for its object
+in the wrong organization.
+
+### 2.1 Definitions
+
+**Implements.** [PR-002](../product/requirements.md#pr-002), [PR-029](../product/requirements.md#pr-029), [PR-031](../product/requirements.md#pr-031)
+
+When Kubernetes deletes a custom resource definition, it deletes each resource of that kind. Each
+finalizer would then delete an object in Buildkite. These rules prevent it:
+
+* The definitions have their own chart, `bk-operator-crds`. They are templates, because Helm does
+  not upgrade a definition in a `crds/` directory. Each one has the annotation
+  `helm.sh/resource-policy: keep`, so `helm uninstall` leaves it.
+* Before each deletion in Buildkite, the operator reads the definition of the kind. If Kubernetes is
+  deleting the definition, the operator handles the resource as `Orphan`. If the read fails, it
+  waits.
+* A preview kind has a definition only after the platform team turns it on in both charts. When the
+  team turns it off, the definition stays, and the operator stops the controller of the kind. The
+  resources keep their finalizers, so a deleted one waits until the kind is on again.
+
+| Task | Steps |
+|---|---|
+| Upgrade | Upgrade `bk-operator-crds`, and then `bk-operator`. A definition serves the old version until no stored resource uses it. |
+| Stop using the operator | Uninstall `bk-operator`. The resources and the Buildkite objects stay. |
+| Remove everything from Kubernetes | Set `deletion.orphanAll` to true. Delete the definitions. When they are gone, uninstall both charts. |
+
+If the operator is not running when the definitions are deleted, the resources wait on their
+finalizers. To continue, install the operator again with `deletion.orphanAll`.
 
 ## 3. Kinds
 
@@ -74,42 +108,44 @@ because only the platform team can write them.
 The 34 Terraform resources become 31 kinds and 3 fields ([PR-001](../product/requirements.md#pr-001)). Cluster-scoped kinds belong to
 the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-consent.md)).
 
-| Terraform resource | Kind or field | Scope | On delete |
-|---|---|---|---|
-| `cluster` | `Cluster` | Cluster | Delete |
-| `cluster_default_queue` | `Cluster.spec.defaultQueueRef` | — | — |
-| `cluster_queue` | `ClusterQueue` | Namespace | Delete |
-| `cluster_maintainer` | `ClusterMaintainer` | Namespace | Delete |
-| `cluster_agent_token` | `ClusterAgentToken` | Namespace | Delete (revoke) |
-| `agent_token` | `AgentToken` | Namespace | Delete (revoke) |
-| `cluster_secret` | `ClusterSecret` | Namespace | Delete |
-| `cluster_agent_trust_policy` | `ClusterAgentTrustPolicy` | Namespace | Delete |
-| `cluster_agent_image` | `ClusterAgentImage` | Namespace | Delete |
-| `pipeline` | `Pipeline` | Namespace | Archive |
-| `pipeline_webhook` | `Pipeline.spec.webhook` | — | — |
-| `signed_pipeline_steps` | `Pipeline.spec.signing` | — | — |
-| `pipeline_schedule` | `PipelineSchedule` | Namespace | Delete |
-| `pipeline_webhook_trigger` | `PipelineWebhookTrigger` | Namespace | Delete |
-| `pipeline_team` | `PipelineTeam` | Namespace | Delete |
-| `pipeline_template` | `PipelineTemplate` | Cluster | Delete |
-| `team` | `Team` | Cluster | Delete |
-| `team_member` | `TeamMember` | Cluster | Delete |
-| `organization` | `Organization` | Cluster | Leave |
-| `organization_pipeline_settings` | `OrganizationPipelineSettings` | Cluster | Leave |
-| `organization_banner` | `OrganizationBanner` | Cluster | Delete |
-| `organization_rule` | `OrganizationRule` | Cluster | Delete |
-| `organization_membership` | `OrganizationMembership` | Cluster | Delete, after a choice |
-| `notification_service` | `NotificationService` | Cluster | Delete |
-| `workload_identity` | `WorkloadIdentity` | Cluster | Delete |
-| `portal` | `Portal` | Cluster | Delete |
-| `test_suite` | `TestSuite` | Namespace | Delete |
-| `test_suite_team` | `TestSuiteTeam` | Namespace | Delete |
-| `test_suite_workflow` | `TestSuiteWorkflow` | Namespace | Delete |
-| `registry` | `Registry` | Namespace | Delete |
-| `team_registry` | `TeamRegistry` | Namespace | Delete |
-| `cluster_cache_registry` (preview) | `ClusterCacheRegistry` | Namespace | Delete |
-| `deployable` (preview) | `Deployable` | Namespace | Archive |
-| `release_resource` (preview) | `ReleaseResource` | Namespace | Archive |
+| Terraform resource | Kind or field | Scope | On delete | Live test |
+|---|---|---|---|---|
+| `cluster` | `Cluster` | Cluster | Delete | No |
+| `cluster_default_queue` | `Cluster.spec.defaultQueueRef` | — | — | No |
+| `cluster_queue` | `ClusterQueue` | Namespace | Delete | No |
+| `cluster_maintainer` | `ClusterMaintainer` | Namespace | Delete | No |
+| `cluster_agent_token` | `ClusterAgentToken` | Namespace | Delete (revoke) | No |
+| `agent_token` | `AgentToken` | Namespace | Delete (revoke) | No |
+| `cluster_secret` | `ClusterSecret` | Namespace | Delete | No |
+| `cluster_agent_trust_policy` | `ClusterAgentTrustPolicy` | Namespace | Delete | No |
+| `cluster_agent_image` | `ClusterAgentImage` | Namespace | Delete | No |
+| `pipeline` | `Pipeline` | Namespace | Archive | No |
+| `pipeline_webhook` | `Pipeline.spec.webhook` | — | — | No |
+| `signed_pipeline_steps` | `Pipeline.spec.signing` | — | — | No |
+| `pipeline_schedule` | `PipelineSchedule` | Namespace | Delete | No |
+| `pipeline_webhook_trigger` | `PipelineWebhookTrigger` | Namespace | Delete | No |
+| `pipeline_team` | `PipelineTeam` | Namespace | Delete | No |
+| `pipeline_template` | `PipelineTemplate` | Cluster | Delete | No |
+| `team` | `Team` | Cluster | Delete | No |
+| `team_member` | `TeamMember` | Cluster | Delete | No |
+| `organization` | `Organization` | Cluster | Leave | No |
+| `organization_pipeline_settings` | `OrganizationPipelineSettings` | Cluster | Leave | No |
+| `organization_banner` | `OrganizationBanner` | Cluster | Delete | No |
+| `organization_rule` | `OrganizationRule` | Cluster | Delete | No |
+| `organization_membership` | `OrganizationMembership` | Cluster | Delete, after a choice | No |
+| `notification_service` | `NotificationService` | Cluster | Delete | No |
+| `workload_identity` | `WorkloadIdentity` | Cluster | Delete | No |
+| `portal` | `Portal` | Cluster | Delete | No |
+| `test_suite` | `TestSuite` | Namespace | Delete | No |
+| `test_suite_team` | `TestSuiteTeam` | Namespace | Delete | No |
+| `test_suite_workflow` | `TestSuiteWorkflow` | Namespace | Delete | No |
+| `registry` | `Registry` | Namespace | Delete | No |
+| `team_registry` | `TeamRegistry` | Namespace | Delete | No |
+| `cluster_cache_registry` (preview) | `ClusterCacheRegistry` | Namespace | Delete | No |
+| `deployable` (preview) | `Deployable` | Namespace | Archive | No |
+| `release_resource` (preview) | `ReleaseResource` | Namespace | Archive | No |
+
+The column "Live test" says if the kind passed its tests against a real organization ([PR-024](../product/requirements.md#pr-024)).
 
 Notes:
 
@@ -139,7 +175,7 @@ spec:
   repository: git@github.com:example/checkout-api.git
   clusterRef:
     name: production
-    defaultTeamRef:
+  defaultTeamRef:
     name: payments
   # slug: checkout-api          # only to choose the slug
   # archived: true              # only to manage the archive state
@@ -147,9 +183,10 @@ spec:
     steps:
       - command: make test
 status:
-    externalID: 0193a3e8-0000-7000-8000-000000000000
+  externalID: 0193a3e8-0000-7000-8000-000000000000
   graphqlID: UGlwZWxpbmUtLS0wMTkzYTNlOA==
   slug: checkout-api
+  ownership: Created            # or Adopted, or Observed
   observedGeneration: 1
   lastDriftCheck: "2026-12-24T12:00:00Z"
   conditions:
@@ -177,7 +214,10 @@ Rules for every kind:
 | `ParentObserveOnly` | The parent in the same namespace is observe-only, and this resource is not | User |
 | `AlreadyExists` | Buildkite has an object with this key, and the resource does not name its ID | User |
 | `ExternalObjectArchived` | The pipeline is archived, so Buildkite refuses the update | User |
-| `AdoptionNotAllowed` | The namespace cannot adopt objects | Platform team |
+| `ObserveNotAllowed` | The namespace cannot observe existing objects | Platform team |
+| `AdoptionNotAllowed` | The namespace cannot adopt this object | Platform team |
+| `SecretConflict` | The Secret for a one-time value exists, and the resource does not own it | User |
+| `TokenExpired` | The expiry of an agent token has passed | User |
 | `OwnershipConflict` | Another resource manages the same object | User |
 | `CreateUncertain` | The operator cannot tell if a create succeeded | User |
 | `ExternalObjectMissing` | The object is not in Buildkite any more | User |
@@ -197,6 +237,12 @@ Rules for every kind:
   on, only an administrator can create a pipeline without a team, and a `PipelineTeam` needs the
   pipeline first. Other teams use `PipelineTeam`. A `PipelineTeam` for the default team reports
   `OwnershipConflict`.
+* **Webhook.** `webhook.enabled: true` creates the webhook in the source repository, and `false`
+  deletes it. If a user removes `spec.webhook`, the webhook is not managed any more, and it stays.
+  When `repository` changes, the operator deletes the webhook of the old repository and creates one
+  for the new repository. It does the same as the Terraform provider, and the webhook holds no
+  state. Before the operator archives or deletes a pipeline with `enabled: true`, it deletes the
+  webhook.
 * **Slug.** REST paths use the slug, and a new name also gives a pipeline a new slug. The operator
   therefore sends the current slug with each new name, so a rename keeps the URLs. The Terraform
   provider lets the slug change. `spec.slug` changes the slug. If the slug after a create is not the
@@ -212,10 +258,15 @@ Rules for every kind:
 
 1. If the resource has a deletion timestamp, go to section 5.6.
 2. Check the references and the consent (section 6).
-3. Check that no other resource has the same external ID.
+3. Claim the external ID, or the key before a create, in a table that all workers share. If another
+   resource holds the claim, stop with `OwnershipConflict`. An observe-only resource claims nothing.
 4. If the status has no external ID, adopt or create.
 5. Compare the object with the spec, and update the object if the policy is `Full`.
 6. Write the status, and wait for the next change or drift check.
+
+The claim table is in memory, because leader election keeps one active process. The operator fills
+it from the status of each resource before the workers start. The status is written before the claim
+is released.
 
 ### 5.2 Create
 
@@ -224,7 +275,9 @@ Rules for every kind:
 [ADR-0004](../adrs/0004-prove-ownership-before-a-write.md) gives the reasons for this sequence.
 
 1. Search Buildkite by the key of the kind. If an object matches, stop with `AlreadyExists`. The
-   message does not show the ID or the values of that object.
+   message does not show the ID or the values of that object. For a kind with a one-time value, also
+   check the Secret that the spec names. If it exists and the resource does not own it, stop with
+   `SecretConflict`.
 2. Write `status.pendingCreate` with an attempt ID and the time. The write carries the resource
    version, so a reconciler with an old copy fails here.
 3. Send the create.
@@ -252,8 +305,9 @@ When the record is still there, the operator does the first step that applies:
 | No new object matches, after a delay ([Q-04](../product/requirements.md#q-04)) | Remove the record, and start again at step 1 |
 | Anything else | Stop with `CreateUncertain`, and name the objects |
 
-A new match has the right key and is not older than the record. The operator checks this also for
-the ID in the Secret, because a user can edit that annotation.
+A new match has the right key and is not older than the record. The time in the record comes from
+the `Date` header of the search in step 1, so the clock of the operator does not matter. The
+operator checks the match also for the ID in the Secret, because a user can edit that annotation.
 
 A person clears `CreateUncertain` with the annotation
 `buildkite.wright.codes/retry-create: <attempt ID>`, after a check of Buildkite.
@@ -267,10 +321,30 @@ repeat. A revoked token does not count as a match.
 
 **Implements.** [PR-007](../product/requirements.md#pr-007), [PR-008](../product/requirements.md#pr-008)
 
-A resource with `spec.externalID` adopts that object. The namespace has to be in
-`adoption.allowedNamespaces`. The operator checks this before each first connection to an object
-that exists: by ID or by key, and for `Full` and `ObserveOnly`. Without the permission, the resource
-stops with `AdoptionNotAllowed`, and its status shows nothing of the object.
+Observation and adoption have separate permissions:
+
+| Policy | Permission | Reason without it |
+|---|---|---|
+| `ObserveOnly`, by ID or by key | The namespace is in `observe.allowedNamespaces` | `ObserveNotAllowed` |
+| `Full`, by `spec.externalID` | `adoption.allowed` has the namespace with that external ID | `AdoptionNotAllowed` |
+
+```yaml
+observe:
+  allowedNamespaces: [payments]
+adoption:
+  allowed:
+    - namespace: payments
+      externalIDs: [0193a3e8-0000-7000-8000-000000000000]
+```
+
+* The operator checks the permission before the first connection to an object that exists. Without
+  the permission, the status shows nothing of the object.
+* A change from `ObserveOnly` to `Full` is an adoption, so the operator checks the adoption
+  permission at that moment. A change to `ObserveOnly` gives up the ownership, also for an object
+  that the operator created.
+* After an adoption, the platform team can remove the entry. The status records the ownership.
+* A namespace that can observe can read the settings of any object of the organization, the steps of
+  a pipeline included. It cannot change them.
 
 Adoption does not change the archive state of a pipeline, unless the spec sets `archived`.
 
@@ -304,12 +378,12 @@ With `managementPolicy: ObserveOnly`, the client of the operator refuses each wr
 an adapter cannot send one. `status.differences` lists each field, with the declared and the actual
 value. For a secret field, it gives only the name of the field.
 
-An observe-only resource without `externalID` looks its object up by its key, with the permission of
-section 5.3. This replaces the Terraform data sources for one object. Other resources can refer to
-it. However, a resource with the policy `Full` cannot have an observe-only parent in its own
-namespace, and it stops with `ParentObserveOnly`. Otherwise a schedule or a team access could change
-a pipeline that the namespace only observes. A cluster-scoped parent has its own consent, so this
-rule leaves it out. A change to `Full` needs `externalID`, as every adoption does.
+An observe-only resource without `externalID` looks its object up by its key, with the permission to
+observe (section 5.3). This replaces the Terraform data sources for one object. Other resources can
+refer to it. However, a resource with the policy `Full` cannot have an observe-only parent in its
+own namespace, and it stops with `ParentObserveOnly`. Otherwise a schedule or a team access could
+change a pipeline that the namespace only observes. A cluster-scoped parent has its own consent, so
+this rule leaves it out. A change to `Full` needs `externalID`, as every adoption does.
 
 ### 5.6 Delete
 
@@ -317,9 +391,12 @@ rule leaves it out. A change to `Full` needs `externalID`, as every adoption doe
 
 A finalizer keeps the resource until its object is handled.
 
-1. If the policy is `ObserveOnly` or `Orphan`, remove the finalizer.
-2. If other resources refer to this one, wait with `DeletionBlocked`. `Cluster.spec.defaultQueueRef`
-   does not count, because the queue already refers to the cluster.
+1. If the policy is `ObserveOnly` or `Orphan`, or `deletion.orphanAll` is true, or Kubernetes is
+   deleting the definition, remove the finalizer.
+2. If other resources refer to this one, wait with `DeletionBlocked`. A resource without consent and
+   without an external ID does not count, so an app team cannot block the platform team.
+   `Cluster.spec.defaultQueueRef` does not count either, because the queue already refers to the
+   cluster.
 3. If the limit of the hour is used up, wait with `DeletionHeld`.
 4. Archive or delete the object in `status.externalID`. A 404 counts as done.
 5. Remove the finalizer.
@@ -331,9 +408,9 @@ resources go, so nothing stays blocked.
 If `status.pendingCreate` is present, the operator resolves it first. It never deletes an object
 that it cannot prove it created or adopted.
 
-`deletion.maxPerHour` protects against a bad GitOps prune or a deleted namespace
-([PR-026](../product/requirements.md#pr-026)). The count is in a ConfigMap, so a restart does not reset it. The first
-held deletion records an event and raises a metric. To stop the damage, the platform team sets the
+`deletion.maxPerHour` protects against a bad GitOps prune or a deleted namespace ([PR-026](../product/requirements.md#pr-026)). The
+count is in a ConfigMap, so a restart does not reset it. The first held deletion records an event
+and raises a metric. [ADR-0007](../adrs/0007-archive-or-delete-by-default-within-a-limit.md) gives the reasons. To stop the damage, the platform team sets the
 limit to `0`. Users then set `deletionPolicy: Orphan` on the waiting resources, which Kubernetes
 allows during a deletion. A namespace with held deletions stays in the state `Terminating`.
 
@@ -349,9 +426,10 @@ The external IDs are only in the status, so a backup has to include it
 stops with `AlreadyExists`. The operator creates nothing.
 
 `bk-migrate recover` then compares the resources with Buildkite. It lists the object that has the
-key of each resource. After the platform team confirms the list, it sets `spec.externalID`, and the
-namespaces need the permission of section 5.3 until the resources are ready. If a key changed in
-Buildkite, the command lists the resource for a manual choice.
+key of each resource. After the platform team confirms the list, it writes the entries for
+`adoption.allowed`, and it sets `spec.externalID`. The platform team removes the entries when the
+resources are ready. If a key changed in Buildkite, the command lists the resource for a manual
+choice.
 
 ## 6. References and consent
 
@@ -393,9 +471,10 @@ cluster or organization, such as `AgentToken` and `ClusterMaintainer`.
 | Resource | Rights | Where |
 |---|---|---|
 | The kinds of the project | `get`, `list`, `watch`, `update`, `patch`, and the same on their status and finalizers | The watched namespaces |
-| Secrets | `get`, `create`, `update` | The watched namespaces |
+| Secrets | `get`, `create`, `update` | The watched namespaces, and the namespace of the operator |
 | Namespaces | `get`, `list`, `watch`, for the consent labels | The Kubernetes cluster |
-| Events | `create`, `patch` | The watched namespaces |
+| Custom resource definitions of the project | `get` | The Kubernetes cluster |
+| Events | `create`, `patch` | The watched namespaces, and `default` for the cluster-scoped kinds |
 | Leases and ConfigMaps | `get`, `create`, `update` | The namespace of the operator |
 
 * The operator cannot list or watch Secrets, so it can read only a Secret whose name it knows. It
@@ -422,19 +501,31 @@ cluster or organization, such as `AgentToken` and `ClusterMaintainer`.
 If a Secret with a one-time value is lost, the operator reports it. The value cannot come back, so
 the user replaces the resource.
 
+The operator does not rotate a token. Buildkite sets `expires_at` only when it creates the token. To
+replace a token with an overlap, a user does these steps before the expiry:
+
+1. Create a second resource, with another name, description, and Secret.
+2. Point each consumer to the new Secret, and wait until no agent uses the old token.
+3. Delete the first resource. The operator revokes the old token.
+
+After the expiry, the resource reports `Ready=False` with `TokenExpired`, not
+`ExternalObjectMissing`. A metric gives the time until the expiry of each token.
+
 `Pipeline.spec.signing` names a KMS key from `signing.keys`, or a JWKS in a Secret of its own
 namespace. The operator signs with its own cloud credentials, so a key ID in the spec would let an
 app team use every key that the operator can use. An entry of `signing.keys` works only in the
 namespaces that it allows. A user cannot write a key ID in a resource.
 
-The
-operator signs again when the steps, the repository, or the key changes. It compares the steps
+The operator signs again when the steps, the repository, or the key changes. It compares the steps
 without their signatures, and it checks separately that the signature is the one that it wrote.
 
 ## 8. Authentication
 
-The operator starts with a Buildkite API token in a Secret. It reads the Secret again when it
-changes, so a rotation needs no restart.
+**Implements.** [PR-030](../product/requirements.md#pr-030)
+
+The operator starts with a Buildkite API token in a Secret, which the chart mounts as a file. It
+reads the file again when it changes, so a rotation needs no restart and no right to watch Secrets.
+The mount does not use `subPath`, because the kubelet never refreshes such a file.
 
 * The token SHOULD belong to a Buildkite user that nothing else uses, because the API allowance is
   for each user.
@@ -469,6 +560,8 @@ top.
 * Drift checks stop at `drift.maxShare` of each window.
 * After a 429, the operator waits for the reset time in the headers. It requeues the resource and
   does not block a worker.
+* Drift checks never pass their share. If a pass does not fit in the interval, it takes longer, and
+  the age of the last drift check shows it.
 * A pass spreads over the interval, so that a restart does not start 2,000 reads at once.
 
 ## 10. Migration
@@ -490,18 +583,28 @@ top.
 * It needs access to the Kubernetes API only to write Secrets, with the label of section 6.1. Only
   the `recover` command of section 5.7 reads Buildkite.
 
-The platform team opens `adoption.allowedNamespaces` for a batch, and closes it after the takeover.
-A resource that already has an external ID in its status keeps working.
+`bk-migrate` also writes the `observe.allowedNamespaces` and `adoption.allowed` entries of a batch.
+The platform team adds the first before the comparison, and the second before the takeover. It
+removes both after the takeover. A resource that the operator already manages keeps working.
 
 ## 11. Telemetry
 
 **Implements.** [PR-023](../product/requirements.md#pr-023)
 
+All telemetry goes through OpenTelemetry (OTLP), and the standard `OTEL_*` settings configure it.
+The operator serves no Prometheus endpoint.
+
 | Signal | Content |
 |---|---|
-| Metrics | Reconciles and errors for each kind, resources for each reason, held deletions, API calls and points for each class, remaining allowance, and the age of the last drift check |
+| Metrics | Reconciles and errors for each kind, resources for each reason, held deletions, API calls and points for each class, remaining allowance, the age of the last drift check, and the time until each token expires |
+| Traces | One for each reconcile, with a span for the wait in the rate budget and one for each Buildkite request |
 | Events | One for each write to Buildkite, and one for each new reason |
-| Logs | Structured, with the kind, the namespace, the name, and the external ID |
+| Logs | Structured, with the kind, the namespace, the name, the external ID, and the ID of the trace |
+
+controller-runtime records its metrics in a Prometheus registry, and by default it serves them on
+`/metrics`. The operator turns that server off. The OpenTelemetry bridge for Prometheus reads the
+registry and exports it through OTLP. A bridge for `logr` sends the logs, and the operator also
+writes them to standard error, so `kubectl logs` works.
 
 An alert on the remaining allowance and on the age of the drift check covers the main failures.
 
@@ -522,7 +625,8 @@ its acceptance tests. This project does the same.
 * One fake API in the repository serves every kind. It applies the rate limits, and it can stop a
   request before or after its effect.
 * Each kind passes the same cases: create, no change, drift, update, refused change, delete, orphan,
-  adopt, adopt without permission, observe-only, stop during a create, missing object, lost status,
+  adopt, adopt without permission, two
+  resources for one object, observe-only, stop during a create, missing object, lost status,
   held deletion, a GraphQL error with HTTP 200, and a 429.
 * Live tests use a name prefix, and a sweeper deletes objects older than 24 hours. One run uses the
   organization at a time. A second token without administrator rights covers permission errors.

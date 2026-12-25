@@ -28,15 +28,32 @@ Three requirements go beyond a call for each object. Two teams share an install
 ([PR-014](../product/requirements.md#pr-014)), an interrupted create must not repeat ([PR-006](../product/requirements.md#pr-006)), and 2,000 pipelines
 have to fit in the API limits ([PR-021](../product/requirements.md#pr-021)).
 
+## Goals and non-goals
+
+Goals:
+
+* **Early coverage.** Most of the 34 resources work soon after the start ([PR-001](../product/requirements.md#pr-001)).
+* **Nothing else to install.** A user needs only this operator and Buildkite.
+* **Batched reads.** One request reads many objects, for the scale of [PR-021](../product/requirements.md#pr-021).
+* **Consent between teams.** A shared object names its users ([PR-015](../product/requirements.md#pr-015)).
+* **Control of interrupted creates.** The project decides what follows a create with an unknown
+  result ([PR-006](../product/requirements.md#pr-006)).
+
+Non-goals:
+
+* The API client and the read path of each kind.
+* The scope of the kinds.
+
 ## Options considered
 
 **A native operator.** The project owns the reconciler and the API types. Users install one operator
 and its custom resources. The project writes and tests an adapter for each kind.
 
-**A Crossplane provider, generated from the Terraform provider.** Upjet generates the kinds from the
-Terraform schema, so coverage comes early. Every user then has to run Crossplane. The generated
-kinds follow the Terraform schema, with its raw Buildkite IDs, and the Terraform provider reads each
-object on its own. Batched reads would need a change in that provider.
+**A Crossplane provider, generated from the Terraform provider.** [Upjet](https://github.com/crossplane/upjet) generates the kinds and
+their controllers from the Terraform schema (checked 2026-12-25), so coverage comes early. Every
+user then has to run Crossplane. The generated kinds follow the Terraform schema, with its raw
+Buildkite IDs, and the Terraform provider reads each object on its own (its source at `9f15efd`,
+checked 2026-12-24). Batched reads would need a change in that provider.
 
 **A wrapper that runs Terraform.** An operator runs Terraform for each resource or each group. It
 needs little code. However, it keeps a state file, a lock, and a slow plan for each group, and these
@@ -44,15 +61,18 @@ are what the owner wants to leave.
 
 | Goal | Native | Crossplane | Terraform wrapper |
 |---|---|---|---|
-| Early coverage of 34 resources | No | Yes | Yes |
+| Early coverage | No | Yes | Yes |
 | Nothing else to install | Yes | No | Partly |
-| Batched reads for 2,000 pipelines | Yes | No | No |
+| Batched reads | Yes | No | No |
 | Consent between teams | Yes | Partly | No |
 | Control of interrupted creates | Yes | Partly | No |
 
 ## Decision
 
-Build a native operator with controller-runtime. The owner chose this on 2026-12-24.
+Build a native operator with controller-runtime. It is the only option that gives batched reads,
+consent between teams, and control of an interrupted create in full. These goals outweigh early
+coverage, because the Terraform provider continues to manage each kind that the operator does not
+have yet.
 
 One shared reconciler MUST own finalizers, conditions, references, adoption, deletion, and the rate
 budget. An adapter MUST only map fields and call the API. The first kind, `Cluster`, proves the
