@@ -71,9 +71,11 @@ Kubernetes cluster, has no user today.
 
 * The install settings MUST name the organization and its credential.
 * A resource MUST NOT have a field that selects either.
-* The operator MUST stop at the start if the slug in its settings is not the slug that it used
-  before, as its ConfigMap records it. Otherwise each resource would look for its object in the
-  wrong organization.
+* The operator MUST record the ID of the organization in a ConfigMap, and MUST stop at the start if
+  the slug in its settings leads to another ID. Otherwise each resource would look for its object in
+  the wrong organization. The record holds the ID and not the slug, because an organization can get
+  a new slug. Buildkite describes the ID as immutable ([Buildkite documentation](https://buildkite.com/docs/pipelines/security/oidc/aws), checked
+  2026-12-26).
 
 ## Consequences
 
@@ -94,4 +96,6 @@ user needs two organizations in one Kubernetes cluster.
 ## Confirmation
 
 * A test of the API types finds no field for an organization or a credential of the operator.
-* A test starts the operator with another slug, and it stops without a request to Buildkite.
+* A test starts the operator with the slug of another organization, and it stops without a write to
+  Buildkite.
+* A test gives the same organization a new slug, and the operator starts.

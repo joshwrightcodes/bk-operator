@@ -71,9 +71,10 @@ permission lists and the deletion settings again when the file changes, without 
 Cluster-scoped resources do not need the permissions for namespaces, because only the platform team
 can write them.
 
-The operator records the organization in a ConfigMap at its first start. It stops at a later start
-if the setting names another one ([ADR-0006](../adrs/0006-serve-one-organization-from-each-install.md)), because each resource would then look for its object
-in the wrong organization.
+The operator reads the ID of the organization at each start, and records it in a ConfigMap at the
+first one. It stops if the ID is another one, or if it cannot read it ([ADR-0006](../adrs/0006-serve-one-organization-from-each-install.md)), because each
+resource would then look for its object in the wrong organization. A new slug does not change the
+ID, so after a rename the platform team only changes the setting.
 
 ### 2.1 Definitions
 
@@ -101,10 +102,11 @@ reasons:
 |---|---|
 | Upgrade | Upgrade `bk-operator-crds`, and then `bk-operator`. A definition serves the old version until no stored resource uses it. |
 | Stop using the operator | Uninstall `bk-operator`. The resources and the Buildkite objects stay. |
-| Remove everything from Kubernetes | Set `deletion.orphanAll` to true. Delete the definitions. When they are gone, uninstall both charts. |
+| Remove everything from Kubernetes | Set `deletion.orphanAll` to true. Turn on each preview kind that still has resources. Delete the definitions. When they are gone, uninstall both charts. |
 
-If the operator is not running when the definitions are deleted, the resources wait on their
-finalizers. To continue, install the operator again with `deletion.orphanAll`.
+If the operator is not running when the definitions are deleted, or a preview kind is off, the
+resources wait on their finalizers. To continue, install the operator with `deletion.orphanAll`, and
+turn on each preview kind that still has resources.
 
 ## 3. Kinds
 
@@ -281,13 +283,13 @@ is released.
 
 1. Search Buildkite by the key of the kind. If an object matches, stop with `AlreadyExists`. The
    message does not show the ID or the values of that object. For a kind with a one-time value, also
-   check the Secret that the spec names. If it exists and the resource does not own it, stop with
-   `SecretConflict`.
+   check the Secret that the spec names. If it exists and does not belong to the resource (section
+   7), stop with `SecretConflict`.
 2. Write `status.pendingCreate` with an attempt ID and the time. The write carries the resource
    version, so a reconciler with an old copy fails here.
 3. Send the create.
-4. If the response has a one-time value, write the Secret. An annotation on the Secret holds the
-   external ID.
+4. If the response has a one-time value, write the Secret. Its annotations hold the external ID and
+   the attempt ID.
 5. Write `status.externalID`, `status.graphqlID`, and the slug if the kind has one. Remove
    `pendingCreate`.
 
@@ -396,8 +398,8 @@ this rule leaves it out. A change to `Full` needs `externalID`, as every adoptio
 
 A finalizer keeps the resource until its object is handled.
 
-1. If the policy is `ObserveOnly` or `Orphan`, or `deletion.orphanAll` is true, or Kubernetes is
-   deleting the definition, remove the finalizer.
+1. If `status.ownership` is `Observed`, or the policy is `ObserveOnly` or `Orphan`, or
+   `deletion.orphanAll` is true, or Kubernetes is deleting the definition, remove the finalizer.
 2. If other resources refer to this one, wait with `DeletionBlocked`. A resource without consent and
    without an external ID does not count, so an app team cannot block the platform team.
    `Cluster.spec.defaultQueueRef` does not count either, because the queue already refers to the
@@ -409,6 +411,10 @@ A finalizer keeps the resource until its object is handled.
 Because of step 2, the schedules of a pipeline go before the operator archives it. This matters
 because the API refuses changes to an archived pipeline. If a namespace is deleted, all its
 resources go, so nothing stays blocked.
+
+Step 1 uses the ownership in the status, because the adoption check of section 5.3 does not run for
+a deleted resource. Otherwise a user who can only observe an object could change the policy to
+`Full`, delete the resource, and so archive the object.
 
 If `status.pendingCreate` is present, the operator resolves it first. It never deletes an object
 that it cannot prove it created or adopted.
@@ -499,9 +505,30 @@ cluster or organization, such as `AgentToken` and `ClusterMaintainer`.
 
 | Case | Kinds | Behaviour |
 |---|---|---|
-| Buildkite returns the value once | `AgentToken`, `ClusterAgentToken`, `Portal`, `PipelineWebhookTrigger` (its URL) | The operator writes it to the Secret that the spec names. It refuses a Secret that exists and that the resource does not own. |
+| Buildkite returns the value once | `AgentToken`, `ClusterAgentToken`, `Portal`, `PipelineWebhookTrigger` (its URL) | The operator writes it to the Secret that the spec names. It refuses a Secret that exists and that does not belong to the resource. |
 | Buildkite never returns the value | `ClusterSecret`, and parts of `NotificationService` and `PipelineWebhookTrigger` | The spec refers to a Secret. The operator writes the value again when the resource version of the Secret changes. |
 | Buildkite returns the value on request | `TestSuite` (its API token) | The operator writes it to the Secret that the spec names. |
+
+The operator marks each Secret that it writes with the annotation
+`buildkite.wright.codes/external-id`. A Secret belongs to a resource in two cases:
+
+* The annotation is the same as `status.externalID`.
+* The annotation `buildkite.wright.codes/attempt-id` is the same as the attempt ID in
+  `status.pendingCreate`.
+
+An owner reference is not the mark, because it holds the UID of a resource, and a restore changes
+the UID. These rules follow:
+
+* `bk-migrate` writes the external ID on each Secret, so the Secret of a migrated token belongs to
+  its resource after the adoption, and the token can rotate. The same is true after a restore, when
+  the resource has its external ID again.
+* For a token that a user adopts by hand, the user puts the label and the annotation on the Secret.
+  If the Secret does not exist, the operator reports it, and the next rotation creates it.
+* A user who can edit Secrets can edit the annotation, but that user can also replace the value. The
+  operator therefore never takes an external ID from the annotation alone (section 5.2).
+* When the operator deletes the object, it adds an owner reference to the Secret before it removes
+  the finalizer, and Kubernetes then deletes the Secret. If the object stays in Buildkite, the
+  Secret stays too.
 
 If a Secret with a one-time value is lost, the operator reports it. The value cannot come back, so
 the user replaces the resource.
@@ -537,8 +564,9 @@ A token is due at `renewBefore` ahead of its expiry, or ahead of the end of `val
 policy too. When a token is due, the operator does these steps:
 
 1. Do steps 1 to 3 of section 5.2, with the expiry of the new token. The search ignores the tokens
-   whose IDs are in the status. The Secret has to belong to the resource.
-2. Write the new value to the same key of the Secret, with the new external ID in its annotation.
+   whose IDs are in the status. The Secret has to belong to the resource (section 7), or not exist.
+2. Write the new value to the same key of the Secret, with the new external ID and the attempt ID in
+   its annotations.
 3. In one write of the status, set `externalID` to the new token, move the old one to
    `status.retiringTokens` with the time of its revocation, and remove `pendingCreate`.
 4. At that time, revoke the old token, and remove it from the list. A 404 counts as done.
@@ -548,8 +576,8 @@ new value is lost, it stops with `CreateUncertain`. The current token stays vali
 stays `Ready=True` until the expiry, with `Synced=False`. A person revokes the lost token and clears
 the state.
 
-* The revocation counts in `deletion.maxPerHour`. If it is held, the old token still ends at its
-  expiry.
+* The revocation counts in `deletion.maxPerHour`. If it is held, the resource reports
+  `DeletionHeld`. The old token still ends at its expiry, if it has one.
 * It revokes the token only, not the access of its agents. Buildkite keeps connected agents, and it
   refuses new ones ([Buildkite documentation](https://buildkite.com/docs/agent/self-hosted/tokens), checked 2026-12-25).
 * Each consumer has to read the Secret again within the grace period. A mounted Secret does this
@@ -625,8 +653,8 @@ top.
 * It writes manifests in the order of the move: clusters and teams, then pipelines, then the rest.
 * If the state has a `pipeline_team` for the default team of a pipeline, it writes only
   `defaultTeamRef`.
-* It needs access to the Kubernetes API only to write Secrets, with the label of section 6.1. Only
-  the `recover` command of section 5.7 reads Buildkite.
+* It needs access to the Kubernetes API only to write Secrets, with the label of section 6.1 and the
+  external ID of section 7. Only the `recover` command of section 5.7 reads Buildkite.
 
 `bk-migrate` also writes the `observe.allowedNamespaces` and `adoption.allowed` entries of a batch.
 The platform team adds the first before the comparison, and the second before the takeover. It
@@ -670,8 +698,8 @@ its acceptance tests. This project does the same.
 * One fake API in the repository serves every kind. It applies the rate limits, and it can stop a
   request before or after its effect.
 * Each kind passes the same cases: create, no change, drift, update, refused change, delete, orphan,
-  adopt, adopt without permission, two
-  resources for one object, observe-only, stop during a create, missing object, lost status,
+  adopt, adopt without permission, two resources for one object, observe-only, a change from
+  observe-only to `Full` with a deletion at once, stop during a create, missing object, lost status,
   held deletion, a rotation that stops after each step, a GraphQL error with HTTP 200, and a 429.
 * Live tests use a name prefix, and a sweeper deletes objects older than 24 hours. One run uses the
   organization at a time. A second token without administrator rights covers permission errors.

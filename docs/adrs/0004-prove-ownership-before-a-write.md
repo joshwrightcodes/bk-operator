@@ -93,7 +93,10 @@ both start at the same time.
 **Missing.** The operator MUST NOT recreate an object that disappeared. It stops with the reason
 `ExternalObjectMissing`.
 
-**Act.** The operator MUST change or delete only an object whose external ID is in the status.
+**Act.** The operator MUST change or delete only an object that the resource created or adopted, as
+its status records. An observed object also has its external ID in the status, but the resource does
+not own it. The rule also covers a resource that a user deletes directly after a change to full
+management.
 
 The external ID and the pending record are in the status, not in an annotation. A user who can edit
 a resource can edit its annotations, and could point it at another object. The roles in the Helm

@@ -214,7 +214,8 @@ operator cannot create the new token, the old token stays valid, and the resourc
   the name, of an existing pipeline, with either management policy. Then the operator changes
   nothing, the status shows no value of that pipeline, and the resource gives the reason. Given a
   namespace that can observe, and can adopt pipeline A. When a user changes an observe-only resource
-  of pipeline B to full management. Then the operator changes nothing.
+  of pipeline B to full management, also if the user deletes the resource at once. Then the operator
+  changes nothing.
 
 <a id="pr-008"></a>
 **PR-008: Give each object one owner.**
