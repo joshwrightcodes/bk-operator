@@ -53,7 +53,7 @@ wrote the contribution, or that you have the right to give it under the [MIT lic
 * An AI tool cannot sign off. When a tool is the author of a commit, the person who answers for the
   commit adds their own sign-off after they read it.
 * To sign off the commits of a branch, run `git rebase --signoff origin/main`.
-* The bots of GitHub Apps are exempt.
+* Dependabot, Renovate, and GitHub Actions are exempt. The bot of an AI tool is not.
 
 The `commit messages` check fails until each commit of the pull request has its sign-off.
 

@@ -14,13 +14,13 @@ Usage:
 The default base reference is origin/main. A pull request checks its own commits, so CI gives the
 merge base of the target branch. Each commit of a person MUST carry a Signed-off-by trailer with
 the email of the author (the Developer Certificate of Origin). An AI tool cannot certify anything,
-so a commit that a tool authored MUST carry the sign-off of the person who answers for it. A GitHub
-App bot is exempt. The title mode applies the subject rules to a pull request title, with a lower
-limit, because GitHub adds " (#NNN)" to the subject of the squash commit.
+so a commit that a tool authored MUST carry the sign-off of the person who answers for it. The
+accounts in BOTS are exempt. The title mode applies the subject rules to a pull request title, with
+a lower limit, because GitHub adds " (#NNN)" to the subject of the squash commit.
 
 AI_POLICY.md states the rules for AI tools. The disclosure mode checks that the AI tools section
 of a pull request description is complete, and that it does not say "none" when a commit names a
-tool in Co-authored-by. No check can find a tool that nobody declared.
+tool as its author or in Co-authored-by. No check can find a tool that nobody declared.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ CI_SCOPES = ("ci",)
 MAX_SUBJECT = 72
 MAX_BODY = 72
 MAX_TITLE = 65
-BOT_EMAIL_SUFFIX = "[bot]@users.noreply.github.com"
+BOT_EMAIL = re.compile(r"^(?:\d+\+)?([^+@]+\[bot\])@users\.noreply\.github\.com$", re.IGNORECASE)
 SIGNOFF = re.compile(r"^Signed-off-by: .+? <([^<>\s]+)>\s*$", re.MULTILINE | re.IGNORECASE)
 # Conventional Commits defines the footer token as BREAKING CHANGE or BREAKING-CHANGE, followed by
 # ": ". The phrase in the body text is not the footer.
@@ -113,15 +113,24 @@ def trailer_block(message: str) -> str:
     return message.rstrip("\n").split("\n\n")[-1] if "\n\n" in message else ""
 
 
+def is_tool(name: str, email: str) -> bool:
+    """Return whether a name with an email is an AI tool. The email of a GitHub App has its name."""
+    bot = BOT_EMAIL.match(email)
+    names = [name.strip('"')] + ([bot.group(1)] if bot else [])
+    return bool(TOOL_EMAIL.match(email)) or any(TOOL_NAME.match(found) for found in names)
+
+
 def check_signoff(rev: str, message: str, email: str) -> list[str]:
-    """Return the problems with the sign-off of one commit. A bot of a GitHub App is exempt."""
-    if email.lower().endswith(BOT_EMAIL_SUFFIX):
+    """Return the problems with the sign-off of one commit. The accounts in BOTS are exempt. Another
+    bot can be an AI tool, so it is not exempt because it is a bot."""
+    bot = BOT_EMAIL.match(email)
+    if bot and bot.group(1).lower() in BOTS:
         return []
     emails = [found.lower() for found in SIGNOFF.findall(trailer_block(message))]
     if not emails:
         return [f"{rev}: no Signed-off-by trailer. Commit with 'git commit -s'"]
-    if TOOL_EMAIL.match(email):
-        if all(TOOL_EMAIL.match(found) for found in emails):
+    if is_tool("", email):
+        if all(is_tool("", found) for found in emails):
             return [f"{rev}: an AI tool signed off. A person has to sign off the work of a tool"]
         return []
     if email.lower() not in emails:
@@ -131,10 +140,7 @@ def check_signoff(rev: str, message: str, email: str) -> list[str]:
 
 def has_tool_coauthor(message: str) -> bool:
     """Return whether the trailers of a commit name an AI tool as a co-author."""
-    return any(
-        TOOL_EMAIL.match(email) or TOOL_NAME.match(name.strip('"'))
-        for name, email in COAUTHOR.findall(trailer_block(message))
-    )
+    return any(is_tool(name, email) for name, email in COAUTHOR.findall(trailer_block(message)))
 
 
 def ai_section(body: str) -> str | None:
@@ -154,7 +160,7 @@ def ai_section(body: str) -> str | None:
 
 def check_disclosure(body: str, assisted: list[str]) -> list[str]:
     """Return the problems with the disclosure of a pull request. `assisted` lists the commits
-    that name an AI tool in Co-authored-by."""
+    that name an AI tool as the author or in Co-authored-by."""
     section = ai_section(body)
     if section is None:
         return [f"the description has no '## {AI_SECTION}' section. AI_POLICY.md states the rules"]
@@ -165,8 +171,8 @@ def check_disclosure(body: str, assisted: list[str]) -> list[str]:
         ]
     if section.strip(" \"'`*_.").lower() == "none" and assisted:
         return [
-            f"the '## {AI_SECTION}' section says none, but these commits name an AI tool in "
-            f"Co-authored-by: {', '.join(assisted)}"
+            f"the '## {AI_SECTION}' section says none, but these commits name an AI tool as "
+            f"the author or in Co-authored-by: {', '.join(assisted)}"
         ]
     return []
 
@@ -271,7 +277,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if arguments.disclosure is not None:
-        assisted = [rev for rev, message, _, _ in found if has_tool_coauthor(message)]
+        assisted = [
+            rev
+            for rev, message, author, email in found
+            if has_tool_coauthor(message) or is_tool(author, email)
+        ]
         problems = check_disclosure(body, assisted)
         if problems:
             for problem in problems:

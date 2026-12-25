@@ -20,8 +20,9 @@ as well.
   copyright.
 
 The `pull request title` check fails if the description has no AI section, if the section is empty,
-or if it says "none" while a commit names a known AI tool. Write "none" if you have nothing to
-disclose. The check exempts Renovate, Dependabot, and the release bot of the project.
+or if it says "none" while a commit has a known AI tool as its author or co-author.
+Write "none" if you have nothing to disclose. The check exempts Renovate, Dependabot, and the
+release bot of the project.
 
 ## What the project does not accept
 

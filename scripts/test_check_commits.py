@@ -119,6 +119,20 @@ class CheckTest(unittest.TestCase):
         ):
             self.assertEqual(check_commits.check_signoff("r", "build: bump", bot), [])
 
+    def test_the_bot_of_an_ai_tool_needs_the_sign_off_of_a_person(self) -> None:
+        signed = "docs: say more\n\nSigned-off-by: Josh <josh@example.org>"
+        for bot in (
+            "209825114+claude[bot]@users.noreply.github.com",
+            "copilot-swe-agent[bot]@users.noreply.github.com",
+        ):
+            by_bot = f"docs: say more\n\nSigned-off-by: bot <{bot}>"
+            self.assertEqual(check_commits.check_signoff("r", signed, bot), [], bot)
+            for message in ("docs: say more", by_bot):
+                self.assertEqual(len(check_commits.check_signoff("r", message, bot)), 1, message)
+        # An unknown bot is not a known tool, so it follows the rule for a person.
+        unknown = "1+some-app[bot]@users.noreply.github.com"
+        self.assertEqual(len(check_commits.check_signoff("r", "docs: say more", unknown)), 1)
+
     def test_the_pr_title_is_checked(self) -> None:
         self.assertEqual(check_commits.check_title("feat(reaper): delete the VM"), [])
         long = "feat(reaper): " + "a" * 60
@@ -329,6 +343,13 @@ class DisclosureTests(unittest.TestCase):
             (self.body("none"), [("abc", plain, "A", "a@b.c")], 0),
             (self.body("none"), [("abc", trailer, "A", "a@b.c")], 1),
             (self.body("Claude Code."), [("abc", trailer, "A", "a@b.c")], 0),
+            (self.body("none"), [("abc", plain, "Claude", "noreply@anthropic.com")], 1),
+            (self.body("Claude Code."), [("abc", plain, "Claude", "noreply@anthropic.com")], 0),
+            (
+                self.body("none"),
+                [("abc", plain, "claude[bot]", "1+claude[bot]@users.noreply.github.com")],
+                1,
+            ),
             ("no section", [("abc", plain, "A", "a@b.c")], 1),
         )
         for body, found, want in cases:
