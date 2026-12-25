@@ -21,6 +21,7 @@ operate. That includes Buildkite, GitHub, and the deployments of other people.
 
 ## Dependencies
 
-`go.sum` and `mise.lock` pin each module and tool by its checksum, and the workflows pin each action
-by its commit. govulncheck runs on each pull request, and fails it when the code reaches a known
-vulnerability.
+`go.sum` pins each module by its checksum. `mise.lock` pins each tool that mise downloads by its
+checksum. It pins the tools that Go builds by their version, and Go verifies them against its
+checksum database. The workflows pin each action by its commit. govulncheck runs on each pull
+request, and fails it when the code reaches a known vulnerability.
