@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-24
-approved:
+approved: 2026-12-26
 owner: the maintainers
 ---
 # bk-operator — Product requirements
@@ -145,7 +145,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: The operator MUST manage each object and setting that the 34 resources in section 3
   manage. A resource MAY become a field of another kind.
-* Source: the brief, and answer 6. Status: `proposed`.
+* Source: the brief, and answer 6. Status: `accepted`.
 * Acceptance: The parity table in the target design names a kind or a field for each of the 34
   resources. Each row has a passing test.
 
@@ -155,7 +155,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 * Requirement: A kind that depends on a Buildkite preview MUST be off until the platform team turns
   it on. When the platform team turns it off again, its resources and their objects MUST stay.
 * Source: answer 6 for the order of the work; derived for the switch, because a preview can change.
-  Status: `proposed`.
+  Status: `accepted`.
 * Acceptance: Given a default install. When a user applies a `Deployable`. Then the API server
   rejects it, because the install has no such kind. Given an install with that preview and one
   `Deployable`. When the platform team turns the preview off. Then the resource and its object in
@@ -166,7 +166,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: The operator MUST restore a declared value that changed in Buildkite. It MUST NOT
   change a value that the resource leaves out.
-* Source: the brief. Status: `proposed`.
+* Source: the brief. Status: `accepted`.
 * Acceptance: Given a `Pipeline` that sets `description` and leaves out `color`. When a person
   changes both in Buildkite. Then the operator restores `description` and keeps the new colour.
 
@@ -175,7 +175,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: Each resource MUST report whether its object exists, whether it matches the spec, and
   the reason when it does not.
-* Source: derived from the brief: a Terraform plan shows this today. Status: `proposed`.
+* Source: derived from the brief: a Terraform plan shows this today. Status: `accepted`.
 * Acceptance: Given a token without a scope that a kind needs. When a user applies that kind. Then
   the resource reports `Synced=False`, and the message has the error that Buildkite returned.
 
@@ -186,7 +186,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
   NOT delete an object and create it again to apply a change. The webhook of a pipeline is the only
   exception, because it holds no state. A rotation ([PR-032](#pr-032)) is not a change of this type.
 * Source: derived from [PR-006](#pr-006) and [PR-009](#pr-009): a replacement loses the builds or the token of an
-  object. Status: `proposed`.
+  object. Status: `accepted`.
 * Acceptance: Given a `ClusterQueue`. When a user changes `spec.key`. Then the API server rejects
   the change and names the field.
 
@@ -198,7 +198,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 * Requirement: After an interrupted create, the operator MUST find the object that it created, or
   stop and report the doubt. It MUST NOT send a second create while the result of the first is
   unknown.
-* Source: derived from the Buildkite API, which has no idempotency key. Status: `proposed`.
+* Source: derived from the Buildkite API, which has no idempotency key. Status: `accepted`.
 * Acceptance: Given a process that stops after Buildkite creates a pipeline and before the operator
   saves its ID. When the operator starts again. Then Buildkite has one pipeline.
 
@@ -209,7 +209,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
   names its external ID, and the platform team allows that namespace to adopt that object.
   Permission to observe MUST be separate, and it MUST NOT allow adoption. A change from observe-only
   to full management is an adoption.
-* Source: answers 2 and 4; the review for the separate permissions. Status: `proposed`.
+* Source: answers 2 and 4; the review for the separate permissions. Status: `accepted`.
 * Acceptance: Given a namespace without permission. When a user applies a `Pipeline` with the ID, or
   the name, of an existing pipeline, with either management policy. Then the operator changes
   nothing, the status shows no value of that pipeline, and the resource gives the reason. Given a
@@ -221,7 +221,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 **PR-008: Give each object one owner.**
 
 * Requirement: Two resources of an install MUST NOT manage the same object.
-* Source: derived from answer 2: two teams can name one object. Status: `proposed`.
+* Source: derived from answer 2: two teams can name one object. Status: `accepted`.
 * Acceptance: Given a resource that owns a pipeline. When a second resource names the same ID. Then
   the first keeps the pipeline, and the second reports a conflict. The result is the same when a
   user applies both at the same time.
@@ -234,7 +234,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
   * `Deployable` and `ReleaseResource` archive, because the provider can only archive them.
   * `Organization` and `OrganizationPipelineSettings` leave the settings as they are, because the
     settings cannot be deleted.
-* Source: answer 5; derived from the API for the two exceptions. Status: `proposed`.
+* Source: answer 5; derived from the API for the two exceptions. Status: `accepted`.
 * Acceptance: Given a `Pipeline` that the operator manages. When a user deletes it. Then the
   pipeline is archived in Buildkite, and the resource is gone. When the user deletes a `Team`, then
   the team is gone from Buildkite. When the user deletes an `Organization`, then each setting has
@@ -245,7 +245,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: Each resource MUST accept a deletion policy that leaves the Buildkite object in
   place.
-* Source: answer 5. Status: `proposed`.
+* Source: answer 5. Status: `accepted`.
 * Acceptance: Given a `Team` with `deletionPolicy: Orphan`. When a user deletes it. Then the team
   stays in Buildkite, unchanged.
 
@@ -256,7 +256,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
   for a person. Buildkite can answer "not found" when a credential loses access, so an automatic
   create could copy every pipeline.
 * Source: derived from the 404 that Buildkite documents for a token without access. Status:
-  `proposed`.
+  `accepted`.
 * Acceptance: Given 100 managed pipelines. When the API answers 404 for all of them. Then the
   operator creates none, and each resource reports the missing object.
 
@@ -266,7 +266,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 * Requirement: The operator MUST NOT remove an active member until the resource says what happens to
   the triggers of that member. A removal can lose the team memberships and the tokens of the member,
   and an invitation does not restore them.
-* Source: derived from the Terraform provider, which has the same rule. Status: `proposed`.
+* Source: derived from the Terraform provider, which has the same rule. Status: `accepted`.
 * Acceptance: Given an `OrganizationMembership` without that choice. When a user deletes it. Then
   the member stays, and the resource reports the missing choice.
 
@@ -276,7 +276,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 * Requirement: The operator MUST limit how many objects it deletes or archives in an hour, over the
   whole install and across restarts. The platform team MUST be able to stop all deletions, and a
   user MUST be able to keep the object of a resource whose deletion waits.
-* Source: derived from answer 4: one bad change can reach 2,000 pipelines. Status: `proposed`.
+* Source: derived from answer 4: one bad change can reach 2,000 pipelines. Status: `accepted`.
 * Acceptance: Given 2,000 managed pipelines and a limit of 50. When a user deletes all the
   resources. Then the operator archives 50 pipelines in the first hour, also if it restarts. When
   the user then sets the others to `Orphan`. Then no other pipeline is archived. Given a limit of 0.
@@ -287,7 +287,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: After a restore of the resources without their status, the operator MUST NOT create a
   second object. The project MUST give a way to connect the resources to their objects again.
-* Source: derived from [ADR-0004](../adrs/0004-prove-ownership-before-a-write.md), which keeps the external ID in the status. Status: `proposed`.
+* Source: derived from [ADR-0004](../adrs/0004-prove-ownership-before-a-write.md), which keeps the external ID in the status. Status: `accepted`.
 * Acceptance: Given one managed object of each kind. When the resources are restored without a
   status. Then the operator creates nothing. After the recovery procedure, each resource has the
   external ID that it had before.
@@ -297,7 +297,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: An uninstall, an upgrade, or the removal of a custom resource definition MUST NOT
   delete or archive an object in Buildkite.
-* Source: the review. Status: `proposed`.
+* Source: the review. Status: `accepted`.
 * Acceptance: Given one managed object of each kind. When the platform team uninstalls the charts,
   and when it deletes a definition while the operator runs. Then the fake API records no write.
 
@@ -307,7 +307,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 **PR-013: Serve one organization.**
 
 * Requirement: An install MUST manage one Buildkite organization, which the install settings name.
-* Source: answer 3. Status: `proposed`.
+* Source: answer 3. Status: `accepted`.
 * Acceptance: No kind has a field that selects an organization or a credential.
 
 <a id="pr-014"></a>
@@ -315,7 +315,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: Organization-wide kinds MUST be cluster-scoped. Kinds that belong to one application
   MUST be namespaced. The Helm chart MUST offer a separate role for each actor.
-* Source: answer 2. Status: `proposed`.
+* Source: answer 2. Status: `accepted`.
 * Acceptance: Given a user with only the app team role in one namespace. When the user applies a
   `Team`, or a `Pipeline` in another namespace. Then the API server refuses.
 
@@ -327,7 +327,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
   takes a raw Buildkite ID MUST be refused, because it skips this check. A new pipeline MUST name
   its cluster, because Buildkite puts a pipeline without one in the default cluster of the
   organization.
-* Source: derived from answer 2: one credential serves every namespace. Status: `proposed`.
+* Source: derived from answer 2: one credential serves every namespace. Status: `accepted`.
 * Acceptance: Given a `Cluster` and a signing key that allow only the namespace `payments`. When a
   `Pipeline` in `search` refers to either of them. Then the operator creates nothing, and the
   resource gives the reason. A new `Pipeline` that names no cluster, or that gives a raw cluster ID
@@ -340,7 +340,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: The operator MUST read and write secret values only through Kubernetes Secrets. A
   secret value MUST NOT appear in a spec, a status, an event, a log, a metric, or an error.
-* Source: derived from the secret values that five Terraform resources hold. Status: `proposed`.
+* Source: derived from the secret values that five Terraform resources hold. Status: `accepted`.
 * Acceptance: A test creates one object of each kind that has a secret, with a known marker as the
   value. The marker appears only in the Secret.
 
@@ -350,7 +350,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 * Requirement: When Buildkite returns a one-time value, the operator MUST store it in a Secret
   before it reports success. It MUST NOT overwrite or delete a Secret that does not belong to the
   resource.
-* Source: derived from the Buildkite API, which returns these values once. Status: `proposed`.
+* Source: derived from the Buildkite API, which returns these values once. Status: `accepted`.
 * Acceptance: Given a process that stops after it writes the Secret. When the operator starts again.
   Then the resource becomes ready with the same token, and Buildkite has one token. Given a Secret
   that another owner created. When a resource names it for its token. Then the Secret stays as it
@@ -365,7 +365,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
   Secret that carries the opt-in label of the project. The platform team MUST be able to limit the
   operator to a list of namespaces.
 * Source: derived from answer 2: the operator can reach the namespaces of every team. Status:
-  `proposed`.
+  `accepted`.
 * Acceptance: A test compares the roles of the Helm chart with the list in the target design. Given
   a Secret without the label. When a resource refers to it. Then the operator sends nothing to
   Buildkite. Given an install with a list of namespaces. When the operator uses its account to read
@@ -376,7 +376,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: The operator MUST use a new API token after the platform team changes its Secret,
   without a restart. The change MUST NOT delete, archive, or create an object.
-* Source: the review. Status: `proposed`.
+* Source: the review. Status: `accepted`.
 * Acceptance: Given a running operator. When the platform team replaces the token, and the old one
   is revoked 5 minutes later. Then the operator sends each later request with the new token, and no
   request is refused.
@@ -388,7 +388,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
   create the next token before the current one expires, and write it to the same Secret. It MUST
   keep the old token valid for the grace period of the policy, and then revoke it. Without a policy,
   the operator MUST NOT rotate a token.
-* Source: the decision of the owner on token rotation (2026-12-25). Status: `proposed`.
+* Source: the decision of the owner on token rotation (2026-12-25). Status: `accepted`.
 * Acceptance: Given a token with a rotation policy. When its renewal time comes. Then the Secret has
   a new value, and both tokens are valid until the end of the grace period. After it, only the new
   token is valid. The result is the same when the operator stops after any step, or the resource
@@ -402,7 +402,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 * Requirement: Each kind MUST support an observe-only mode. In this mode, the operator MUST NOT send
   a write to Buildkite, and it MUST report each field that differs.
 * Source: derived from answer 4: the migration needs a comparison without a write. Status:
-  `proposed`.
+  `accepted`.
 * Acceptance: Given an observe-only `Pipeline` with one different field. When the operator
   reconciles it, and when a user deletes it. Then the fake API records no write, and the status had
   named the field.
@@ -413,7 +413,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 * Requirement: The `bk-migrate` command MUST convert the 34 resources from Terraform state into
   observe-only manifests, with their external IDs and references. It MUST list each value that the
   state does not hold.
-* Source: answer 4. Status: `proposed`.
+* Source: answer 4. Status: `accepted`.
 * Acceptance: Given a state that holds each of the 34 resources. When a user converts it and applies
   the result to a fake API with the same objects. Then no resource reports a difference, apart from
   the values that the command listed.
@@ -423,7 +423,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: The platform team MUST be able to move any subset of the objects, and to return an
   object to Terraform. No step of the move may create, delete, or archive an object.
-* Source: answer 4 for the move; derived for the way back. Status: `proposed`.
+* Source: answer 4 for the move; derived for the way back. Status: `accepted`.
 * Acceptance: The migration guide is run on the test organization in both directions. The external
   ID of each object is the same before and after.
 
@@ -434,7 +434,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: With 2,000 pipelines, drift checks MUST use no more than half of each per-user
   allowance of Buildkite. By default, the operator MUST check each pipeline once in an hour.
-* Source: answer 4 for the scale; derived for the share and the interval. Status: `proposed`.
+* Source: answer 4 for the scale; derived for the share and the interval. Status: `accepted`.
 * Acceptance: A load test with 2,000 pipelines, and a fake API that applies the default limits,
   completes a pass each hour without a 429 response. The metrics show that drift checks used no more
   than half of each allowance. The half and the hour are proposed values ([Q-01](#q-01)).
@@ -443,7 +443,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 **PR-022: Put the changes of users first.**
 
 * Requirement: A change to a resource MUST go ahead of drift checks for the API allowance.
-* Source: derived from [PR-021](#pr-021): both use one allowance. Status: `proposed`.
+* Source: derived from [PR-021](#pr-021): both use one allowance. Status: `accepted`.
 * Acceptance: Given a drift pass in progress. When a user changes a `Pipeline`. Then the operator
   sends that change before the next drift read.
 
@@ -454,7 +454,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
   with the standard `OTEL_*` settings. The metrics MUST cover the reconciles, the errors, the
   remaining API allowance, and the age of the last drift check. The operator MUST record an event
   for each write to Buildkite.
-* Source: the review. Status: `proposed`.
+* Source: the review. Status: `accepted`.
 * Acceptance: Given an OpenTelemetry Collector. When the operator reconciles a resource. Then the
   collector receives metrics, a trace, and logs with the ID of that trace, and the resource has one
   event for each write. The operator serves no `/metrics` endpoint. The user guide lists each
@@ -465,7 +465,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: Each kind MUST pass its tests against the fake API on each pull request. The parity
   table MUST say which kinds also ran against a real organization.
-* Source: answer 7. Status: `proposed`.
+* Source: answer 7. Status: `accepted`.
 * Acceptance: The table marks pipeline templates, and the notification services that need
   Enterprise, as not tested live.
 
@@ -475,7 +475,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 * Requirement: The project MUST be MIT licensed, and each dependency MUST allow distribution with
   it. Text or code from `bk-agent-stack-orchard`, which is AGPL-3.0-or-later, MUST NOT enter without
   the agreement of each of its authors.
-* Source: answer 8. Status: `proposed`.
+* Source: answer 8. Status: `accepted`.
 * Acceptance: The licence check of CI passes. A pull request that copies a file from there names its
   authors.
 
@@ -484,7 +484,7 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: The operator MUST run on each minor version that the Kubernetes project supports at
   the time of a release.
-* Source: the review. Status: `proposed`.
+* Source: the review. Status: `accepted`.
 * Acceptance: CI installs both charts on the oldest and the newest of these versions, and it runs
   the lifecycle of one kind.
 

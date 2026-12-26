@@ -1,7 +1,7 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-24
-approved:
+approved: 2026-12-26
 owner: the maintainers
 ---
 # bk-operator — Target design
