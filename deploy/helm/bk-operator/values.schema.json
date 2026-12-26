@@ -3,8 +3,71 @@
   "title": "Values of bk-operator",
   "type": "object",
   "additionalProperties": false,
+  "required": ["organization", "credentials"],
   "properties": {
     "global": {"type": "object"},
+    "organization": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "credentials": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["secretName", "key"],
+      "properties": {
+        "secretName": {"type": "string", "minLength": 1},
+        "key": {"type": "string", "minLength": 1}
+      }
+    },
+    "observe": {"$ref": "#/definitions/namespaces"},
+    "adoption": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["namespace", "externalIDs"],
+            "properties": {
+              "namespace": {"type": "string", "minLength": 1},
+              "externalIDs": {"type": "array", "items": {"type": "string", "minLength": 1}}
+            }
+          }
+        }
+      }
+    },
+    "rawIDs": {"$ref": "#/definitions/namespaces"},
+    "drift": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "interval": {"type": "string", "pattern": "^([0-9]+h)?([0-9]+m)?([0-9]+s)?$", "minLength": 2},
+        "maxShare": {"type": "string", "pattern": "^(100|[1-9][0-9]?)%$"}
+      }
+    },
+    "deletion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxPerHour": {"type": "integer", "minimum": 0},
+        "orphanAll": {"type": "boolean"}
+      }
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "restURL": {"type": "string", "pattern": "^(|https?://.+)$"},
+        "graphqlURL": {"type": "string", "pattern": "^(|https?://.+)$"}
+      }
+    },
+    "env": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string", "minLength": 1}}
+      }
+    },
     "image": {
       "type": "object",
       "additionalProperties": false,
@@ -44,6 +107,13 @@
     "affinity": {"type": "object"}
   },
   "definitions": {
+    "namespaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowedNamespaces": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
     "destination": {
       "type": "object",
       "additionalProperties": false,

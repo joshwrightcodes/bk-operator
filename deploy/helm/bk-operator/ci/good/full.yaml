@@ -1,3 +1,32 @@
+organization: example
+credentials:
+  secretName: buildkite
+  key: api-token
+observe:
+  allowedNamespaces: [payments]
+adoption:
+  allowed:
+    - namespace: payments
+      externalIDs: [0193a3e8-0000-7000-8000-000000000000]
+rawIDs:
+  allowedNamespaces: [payments]
+drift:
+  interval: 1h30m
+  maxShare: 25%
+deletion:
+  maxPerHour: 0
+  orphanAll: true
+api:
+  restURL: https://proxy.example.org/rest
+  graphqlURL: https://proxy.example.org/graphql
+env:
+  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+    value: http://collector.telemetry:4317
+  - name: OTEL_EXPORTER_OTLP_HEADERS
+    valueFrom:
+      secretKeyRef:
+        name: collector
+        key: headers
 image:
   digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
 imagePullSecrets:

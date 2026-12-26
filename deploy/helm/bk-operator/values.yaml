@@ -9,6 +9,53 @@ image:
 # Each entry is {name: <secret>}.
 imagePullSecrets: []
 
+# organization is the slug of the Buildkite organization that this install manages. It is required, and an
+# install never moves to another organization.
+organization: ""
+
+# credentials names the Secret with the Buildkite API token, in the namespace of the release. The
+# operator reads a changed token without a restart.
+credentials:
+  secretName: ""
+  key: token
+
+# observe lists the namespaces that can observe an existing object of Buildkite. They can then read the
+# settings of every object of the organization.
+observe:
+  allowedNamespaces: []
+
+# adoption lists the existing objects that each namespace can take over. Each entry is
+# {namespace: <name>, externalIDs: [<uuid>]}.
+adoption:
+  allowed: []
+
+# rawIDs lists the namespaces that can write a Buildkite ID in place of a reference. An ID skips the
+# consent of a shared object.
+rawIDs:
+  allowedNamespaces: []
+
+drift:
+  # interval is the time between two checks of an object.
+  interval: 1h
+  # maxShare is the largest part of the API allowance that the checks use.
+  maxShare: 50%
+
+deletion:
+  # maxPerHour is the most objects that the operator deletes or archives in an hour. 0 stops them all.
+  maxPerHour: 50
+  # orphanAll leaves the Buildkite object of every deleted resource in place.
+  orphanAll: false
+
+# api replaces the addresses of the Buildkite API, for example with a proxy. An empty one means the
+# public address.
+api:
+  restURL: ""
+  graphqlURL: ""
+
+# env adds environment variables to the operator, such as the OTEL_* settings of the telemetry export.
+# Each entry has the form of a container variable in Kubernetes.
+env: []
+
 # One replica works, and the others wait for its Lease.
 replicas: 1
 

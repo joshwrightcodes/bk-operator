@@ -1,0 +1,4 @@
+organization: example
+credentials:
+  secretName: buildkite
+drift: {maxShare: 150%}

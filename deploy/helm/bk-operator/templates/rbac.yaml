@@ -1,0 +1,107 @@
+# The access of the operator. docs/architecture/target-design.md, section 6.1, lists it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "bkop.fullname" . }}
+  labels:
+    {{- include "bkop.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [buildkite.wright.codes]
+    resources: [clusters]
+    verbs: [get, list, watch, update, patch]
+  - apiGroups: [buildkite.wright.codes]
+    resources: [clusters/status, clusters/finalizers]
+    verbs: [get, update, patch]
+  # The operator leaves the Buildkite objects when somebody deletes a definition.
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    resourceNames: [clusters.buildkite.wright.codes]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "bkop.fullname" . }}
+  labels:
+    {{- include "bkop.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "bkop.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "bkop.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# The records of the install: its organization, and its deletions of the last hour.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "bkop.fullname" . }}-records
+  labels:
+    {{- include "bkop.labels" . | nindent 4 }}
+rules:
+  # RBAC cannot limit a create to one name.
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [bk-operator-organization, bk-operator-deletions]
+    verbs: [get, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "bkop.fullname" . }}-records
+  labels:
+    {{- include "bkop.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "bkop.fullname" . }}-records
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "bkop.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# Kubernetes keeps the events of a cluster-scoped resource in the namespace default.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "bkop.fullname" . }}-events
+  namespace: default
+  labels:
+    {{- include "bkop.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [events.k8s.io]
+    resources: [events]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "bkop.fullname" . }}-events
+  namespace: default
+  labels:
+    {{- include "bkop.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "bkop.fullname" . }}-events
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "bkop.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# For the platform team. It cannot write a status, which holds the proof of the ownership.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bk-operator-platform-editor
+  labels:
+    {{- include "bkop.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [buildkite.wright.codes]
+    resources: [clusters]
+    verbs: [get, list, watch, create, update, patch, delete]

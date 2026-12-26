@@ -1,0 +1,40 @@
+# The fake Buildkite API of the smoke test, and the credential that it accepts.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: buildkite
+stringData:
+  token: fake-token
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fakebuildkite
+spec:
+  selector:
+    app: fakebuildkite
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fakebuildkite
+spec:
+  selector:
+    matchLabels:
+      app: fakebuildkite
+  template:
+    metadata:
+      labels:
+        app: fakebuildkite
+    spec:
+      containers:
+        - name: fake
+          image: ko.local/fakebuildkite:smoke
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: 8080

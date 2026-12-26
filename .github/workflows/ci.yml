@@ -87,15 +87,21 @@ jobs:
       - run: mise run check-deploy
 
   smoke:
-    name: smoke deployment
+    name: smoke deployment (${{ matrix.kubernetes }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        kubernetes: [oldest, newest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup
-      - run: mise run smoke
+      - run: mise run smoke "$KUBERNETES"
+        env:
+          KUBERNETES: ${{ matrix.kubernetes }}
 
   snapshot:
     name: snapshot release

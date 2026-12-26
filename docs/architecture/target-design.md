@@ -65,6 +65,7 @@ to one process.
 | `deletion.orphanAll` | If true, every deletion leaves its Buildkite object in place | `false` |
 | `signing.keys` | The KMS keys that pipelines can sign with. Each has a name, a key, and its `allowedNamespaces`. | None |
 | `previews` | The preview kinds that are on | None |
+| `api.restURL`, `api.graphqlURL` | Other addresses for the Buildkite API, such as a proxy | The public addresses |
 
 These settings are Helm values, and the chart writes them to a ConfigMap. The operator reads the two
 permission lists and the deletion settings again when the file changes, without a restart.
@@ -233,6 +234,7 @@ Rules for every kind:
 | `DeletionHeld` | The hourly limit for deletions is used up | Nobody, or the platform team raises the limit |
 | `RateLimited` | The API allowance is used up | Nobody: the operator tries again |
 | `RequestRefused` | Buildkite refused the request, and the message has its error | User |
+| `RequestFailed` | Buildkite did not answer, or answered with an error of its own | Nobody: the operator tries again |
 
 ### 4.1 Pipeline fields that need care
 
@@ -285,8 +287,9 @@ is released.
    message does not show the ID or the values of that object. For a kind with a one-time value, also
    check the Secret that the spec names. If it exists and does not belong to the resource (section
    7), stop with `SecretConflict`.
-2. Write `status.pendingCreate` with an attempt ID and the time. The write carries the resource
-   version, so a reconciler with an old copy fails here.
+2. Write `status.pendingCreate` with an attempt ID, the key, and the time. The write carries the
+   resource version, so a reconciler with an old copy fails here. A user can change the spec before
+   the result is known, so each later search uses the key of the record.
 3. Send the create.
 4. If the response has a one-time value, write the Secret. Its annotations hold the external ID and
    the attempt ID.
@@ -365,7 +368,8 @@ Each kind has a batched read that fills the snapshot ([ADR-0003](../adrs/0003-re
 When the snapshot differs from the spec, or has no such object, the operator reads the object on
 its own, by its ID. A read by slug is not enough, because a rename in Buildkite changes the slug.
 The operator acts only on that second read. It ignores a snapshot that is older than its own last
-write to the object.
+write to the object. After a restart, the operator waits up to one and a half intervals
+for the snapshot, before it reads each object on its own.
 
 An object that is missing in the second read gets `ExternalObjectMissing`. The operator does not
 create it again ([PR-011](../product/requirements.md#pr-011)). To create it again, the user deletes the resource and applies it.
