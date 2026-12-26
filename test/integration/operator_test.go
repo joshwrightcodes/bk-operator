@@ -8,7 +8,7 @@ package integration
 
 import (
 	"bytes"
-	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -16,10 +16,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-logr/logr"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	"k8s.io/client-go/rest"
+	"k8s.io/klog/v2"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
+	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/joshwrightcodes/bk-operator/internal/operator"
 )
@@ -27,49 +30,47 @@ import (
 // patience is how long a test waits for the operator to reach a state.
 const patience = 30 * time.Second
 
-func startCluster(t *testing.T) *rest.Config {
-	t.Helper()
+// definitions is the directory of the custom resource definitions.
+const definitions = "../../deploy/helm/bk-operator-crds/templates"
 
+// cluster is the API server that every test uses.
+var cluster *rest.Config
+
+func TestMain(m *testing.M) {
 	if os.Getenv("KUBEBUILDER_ASSETS") == "" {
-		t.Fatal("KUBEBUILDER_ASSETS is not set: run mise run integration")
+		fmt.Fprintln(os.Stderr, "KUBEBUILDER_ASSETS is not set: run mise run integration")
+		os.Exit(2)
 	}
 
-	environment := &envtest.Environment{
-		CRDDirectoryPaths: []string{"../../deploy/helm/bk-operator-crds/templates"},
-	}
+	// The loggers of controller-runtime and client-go belong to the process, and the command sets them.
+	log.SetLogger(logr.Discard())
+	klog.SetLogger(logr.Discard())
 
-	cluster, err := environment.Start()
+	environment := &envtest.Environment{CRDDirectoryPaths: []string{definitions}}
+
+	var err error
+
+	cluster, err = environment.Start()
 	if err != nil {
-		t.Fatalf("start the API server: %v", err)
+		fmt.Fprintln(os.Stderr, "start the API server:", err)
+		os.Exit(1)
 	}
 
-	t.Cleanup(func() {
-		if err := environment.Stop(); err != nil {
-			t.Errorf("stop the API server: %v", err)
-		}
-	})
+	status := m.Run()
 
-	return cluster
+	if err := environment.Stop(); err != nil {
+		fmt.Fprintln(os.Stderr, "stop the API server:", err)
+
+		status = 1
+	}
+
+	os.Exit(status)
 }
 
 func TestTheOperatorBecomesReadyHoldsTheLeaseAndStops(t *testing.T) {
-	cluster := startCluster(t)
-	health := freeAddress(t)
-	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
-
-	var output lockedBuffer
-
-	done := make(chan error, 1)
-
-	go func() {
-		done <- operator.Run(ctx, cluster, operator.Options{
-			HealthAddress:           health,
-			LeaderElection:          true,
-			LeaderElectionNamespace: "default",
-			Output:                  &output,
-		})
-	}()
+	install := newInstall(t)
+	run := install.start()
+	health := run.health
 
 	reader, err := client.New(cluster, client.Options{Scheme: operator.Scheme()})
 	if err != nil {
@@ -78,7 +79,7 @@ func TestTheOperatorBecomesReadyHoldsTheLeaseAndStops(t *testing.T) {
 
 	var lease coordinationv1.Lease
 
-	key := client.ObjectKey{Namespace: "default", Name: "bk-operator-leader"}
+	key := client.ObjectKey{Namespace: install.namespace, Name: "bk-operator-leader"}
 	holder := func() string {
 		if err := reader.Get(t.Context(), key, &lease); err != nil || lease.Spec.HolderIdentity == nil {
 			return ""
@@ -91,16 +92,7 @@ func TestTheOperatorBecomesReadyHoldsTheLeaseAndStops(t *testing.T) {
 	eventually(t, "the readiness check to pass", func() bool { return answers(t, health, "/readyz") })
 	eventually(t, "the operator to hold the Lease", func() bool { return holder() != "" })
 
-	stop()
-
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("the operator stopped with an error: %v\n%s", err, output.String())
-		}
-	case <-time.After(patience):
-		t.Fatalf("the operator did not stop\n%s", output.String())
-	}
+	run.stop()
 
 	// holder hides a failed read, and here an empty holder means success, so this reads on its own.
 	var released coordinationv1.Lease

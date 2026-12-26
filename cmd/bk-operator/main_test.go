@@ -13,6 +13,7 @@ import (
 func TestTheExitStatusTellsAUsageErrorFromAFailure(t *testing.T) {
 	// A kubeconfig that does not exist, so that no case can reach a cluster of the developer.
 	t.Setenv("KUBECONFIG", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("POD_NAMESPACE", "")
 
 	tests := map[string]struct {
 		args     []string
@@ -24,7 +25,8 @@ func TestTheExitStatusTellsAUsageErrorFromAFailure(t *testing.T) {
 		"help":                {[]string{"-h"}, 0, "", "health-probe-bind-address"},
 		"unknown flag":        {[]string{"-nope"}, 2, "", "nope"},
 		"unexpected argument": {[]string{"serve"}, 2, "", `unexpected argument "serve"`},
-		"no cluster":          {nil, 1, "", "read the Kubernetes configuration"},
+		"no namespace":        {nil, 2, "", "set -namespace"},
+		"no cluster":          {[]string{"-namespace", "default"}, 1, "", "read the Kubernetes configuration"},
 	}
 
 	for name, test := range tests {
