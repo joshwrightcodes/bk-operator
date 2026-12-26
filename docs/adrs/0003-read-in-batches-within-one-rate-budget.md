@@ -65,7 +65,7 @@ Goals:
 
 * **Half of the allowance.** Drift checks of 2,000 pipelines, with their teams and schedules, use at
   most half of each allowance ([PR-021](../product/requirements.md#pr-021)).
-* **Every kind.** The read path covers each of the 34 resources ([PR-001](../product/requirements.md#pr-001)).
+* **Every kind.** The read path covers each of the 33 resources ([PR-001](../product/requirements.md#pr-001)).
 * **No Enterprise plan.** The read path works on the test organization ([PR-024](../product/requirements.md#pr-024)).
 * **One client style.** A contributor learns one way to call Buildkite. This goal is the least
   important one.

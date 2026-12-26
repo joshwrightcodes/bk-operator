@@ -26,7 +26,8 @@ Each requirement has a source and a status:
 * The status is `proposed`, `accepted`, or `out of scope`. Only the owner accepts a requirement.
 
 The sources name these statements: the brief (2026-12-24), the numbered answers to the interview
-(2026-12-24), and the review of the first pull request (2026-12-25).
+(2026-12-24), the review of the first pull request (2026-12-25), and the answers in [section 6.1](#61-answered-questions)
+(2026-12-26).
 
 `UNKNOWN` shows a value that no source gives yet, with its owner and its trigger.
 
@@ -48,10 +49,10 @@ These measures show if the outcome is reached. The owner of each unknown value i
 
 | Outcome | Today | Target | Evidence |
 |---|---|---|---|
-| Share of the objects in Terraform state that moved | 0% | 100% | The state, and the count of resources with the policy `Full` |
+| Share of the objects in Terraform state that moved, without `agent_token` | 0% | 100% | The state, and the count of resources with the policy `Full` |
 | Objects that the move created again, or lost | Not applicable | 0 | The external IDs before and after each batch |
 | Time that drift stays in Buildkite | `UNKNOWN`, until the team measures the time between two Terraform plans | Two hours or less for 95% of the changes | The age of the last drift check |
-| Terraform plans for Buildkite that a person runs in a week | `UNKNOWN`, until the team counts them before the first batch | 0 | The run history of Terraform |
+| Terraform plans for Buildkite that a person runs in a week, without `agent_token` | `UNKNOWN`, until the team counts them before the first batch | 0 | The run history of Terraform |
 | Pipeline changes that wait for the platform team | `UNKNOWN`, until the team counts them before the first batch | 0, after the namespace has its access | The pull requests of the platform team |
 
 The horizon has three milestones: the first complete kind, the first batch on the test organization,
@@ -71,9 +72,9 @@ test organization exists.
 
 In scope:
 
-* The 34 resources of the Terraform provider at commit
+* 33 of the 34 resources of the Terraform provider at commit
   [`9f15efd`](https://github.com/buildkite/terraform-provider-buildkite/tree/9f15efd8900bdc5f2c5ce7f9234d35f74d442a0f)
-  (checked 2026-12-24). Preview features come last.
+  (checked 2026-12-24). `agent_token` is a non-goal. Preview features come last.
 * One Buildkite organization for each install.
 * A command that converts Terraform state into manifests.
 
@@ -84,8 +85,9 @@ Non-goals:
 * The list data sources of the Terraform provider, such as `pipelines` and `teams`. A resource can
   look up one object ([PR-018](#pr-018)), but no resource returns a list.
 * A resource for each build or job.
-* Automatic rotation of an unclustered agent token. Buildkite gives it no expiry.
-  [PR-032](#pr-032) covers the tokens of a cluster.
+* Unclustered agent tokens, which are the resource `agent_token` of the Terraform provider. The
+  operator supports the tokens of a cluster only ([Q-11](#q-11)). An `agent_token` stays in
+  Terraform.
 * A lock between two installs that manage the same organization. Buildkite gives no place to record
   an owner that covers every kind.
 
@@ -141,12 +143,12 @@ operator cannot create the new token, the old token stays valid, and the resourc
 ### 5.1 Coverage
 
 <a id="pr-001"></a>
-**PR-001: Cover every resource of the Terraform provider.**
+**PR-001: Cover the resources of the Terraform provider.**
 
-* Requirement: The operator MUST manage each object and setting that the 34 resources in section 3
+* Requirement: The operator MUST manage each object and setting that the 33 resources in section 3
   manage. A resource MAY become a field of another kind.
-* Source: the brief, and answer 6. Status: `accepted`.
-* Acceptance: The parity table in the target design names a kind or a field for each of the 34
+* Source: the brief, answer 6, and the answer to [Q-11](#q-11). Status: `accepted`.
+* Acceptance: The parity table in the target design names a kind or a field for each of the 33
   resources. Each row has a passing test.
 
 <a id="pr-002"></a>
@@ -340,7 +342,8 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: The operator MUST read and write secret values only through Kubernetes Secrets. A
   secret value MUST NOT appear in a spec, a status, an event, a log, a metric, or an error.
-* Source: derived from the secret values that five Terraform resources hold. Status: `accepted`.
+* Source: derived from the secret values that some of the Terraform resources hold. Status:
+  `accepted`.
 * Acceptance: A test creates one object of each kind that has a secret, with a known marker as the
   value. The marker appears only in the Secret.
 
@@ -410,13 +413,14 @@ operator cannot create the new token, the old token stays valid, and the resourc
 <a id="pr-019"></a>
 **PR-019: Convert Terraform state into manifests.**
 
-* Requirement: The `bk-migrate` command MUST convert the 34 resources from Terraform state into
+* Requirement: The `bk-migrate` command MUST convert the 33 resources from Terraform state into
   observe-only manifests, with their external IDs and references. It MUST list each value that the
-  state does not hold.
-* Source: answer 4. Status: `accepted`.
-* Acceptance: Given a state that holds each of the 34 resources. When a user converts it and applies
-  the result to a fake API with the same objects. Then no resource reports a difference, apart from
-  the values that the command listed.
+  state does not hold. It MUST list each `agent_token` as not supported, and leave it in Terraform.
+* Source: answer 4, and the answer to [Q-11](#q-11) for `agent_token`. Status: `accepted`.
+* Acceptance: Given a state that holds each of the 33 resources, and an `agent_token`. When a user
+  converts it and applies the result to a fake API with the same objects. Then no resource reports a
+  difference, apart from the values that the command listed. The command lists the `agent_token` as
+  not supported, and it writes neither a manifest nor a Secret for it.
 
 <a id="pr-020"></a>
 **PR-020: Move in batches, with a way back.**
@@ -465,9 +469,9 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: Each kind MUST pass its tests against the fake API on each pull request. The parity
   table MUST say which kinds also ran against a real organization.
-* Source: answer 7. Status: `accepted`.
-* Acceptance: The table marks pipeline templates, and the notification services that need
-  Enterprise, as not tested live.
+* Source: answer 7, and the answer to [Q-07](#q-07) (2026-12-26). Status: `accepted`.
+* Acceptance: The table has `Yes`, `Partly`, or `No` for the live test of each kind. Section 12.1 of
+  the target design gives the reason for each kind or field that the test organization cannot test.
 
 <a id="pr-025"></a>
 **PR-025: Publish under the MIT licence.**
@@ -495,11 +499,21 @@ Each row is an assumption that no test or answer has confirmed.
 | ID | Question | Used by | Closed by |
 |---|---|---|---|
 | <a id="q-01"></a>Q-01 | What do the batched reads cost for 2,000 pipelines, and which fields does the REST pipeline list return? | [PR-021](#pr-021), [ADR-0003](../adrs/0003-read-in-batches-within-one-rate-budget.md) | A spike on the test organization, before the read cache is built |
-| <a id="q-02"></a>Q-02 | Can the operator use workload identity federation from Kubernetes? | Target design, section 8 | A spike, after Buildkite enables the preview |
+| <a id="q-02"></a>Q-02 | Can the operator use workload identity federation from Kubernetes? | Target design, section 8 | A spike, after Buildkite enables the preview. It needs a Pro or Enterprise plan. |
 | <a id="q-03"></a>Q-03 | Does an archived pipeline keep its name and its slug? The [Buildkite documentation](https://buildkite.com/docs/apis/rest-api/pipelines) says so for the slug, and the Terraform provider for the name (checked 2026-12-25). | [PR-007](#pr-007), [PR-009](#pr-009) | A test on the test organization |
 | <a id="q-04"></a>Q-04 | Does a read return an object immediately after its create? | [PR-006](#pr-006), [ADR-0004](../adrs/0004-prove-ownership-before-a-write.md) | A test on the test organization |
-| <a id="q-05"></a>Q-05 | Is `buildkite.wright.codes` the right API group? It is hard to change after a release. | Every kind | The owner, before the first release |
-| <a id="q-06"></a>Q-06 | Which of the 34 resources does the current Terraform configuration use? | The order of the work | The owner |
-| <a id="q-07"></a>Q-07 | Are teams available on a Pro test organization? The provider documents them as a Business and Enterprise feature. | [PR-024](#pr-024) | The owner, when the test organization exists |
 | <a id="q-08"></a>Q-08 | What does a create do when the requested slug is in use? Buildkite documents a suffix such as `-1` for a derived slug only. | Target design, section 4.1 | A test on the test organization |
 | <a id="q-09"></a>Q-09 | Which GraphQL errors prove that a mutation changed nothing? | [PR-006](#pr-006) | A test on the test organization |
+| <a id="q-05"></a>Q-05 | Is `buildkite.wright.codes` the right API group? It is hard to change after a release. The owner keeps it for now (2026-12-26). | Every kind | The owner, before the first release |
+| <a id="q-10"></a>Q-10 | Can the test organization still start the 30-day trial of Buildkite, and does it include the Enterprise features? The [pricing page](https://buildkite.com/pricing) calls it an all-access trial (checked 2026-12-26). | [PR-024](#pr-024), [Q-02](#q-02) | The owner asks Buildkite, before the work on the first kind that needs a paid plan |
+
+### 6.1 Answered questions
+
+The owner answered these questions on 2026-12-26. An answer that needs a later step names its owner
+and its trigger.
+
+| ID | Question | Answer |
+|---|---|---|
+| <a id="q-06"></a>Q-06 | Which of the 34 resources does the current Terraform configuration use? | Assume all of them. [Q-11](#q-11) then took `agent_token` out. The dependencies between the kinds therefore set the order of the work, and preview kinds come last. |
+| <a id="q-07"></a>Q-07 | Are teams available on the test organization? | Not yet. It is on the Free plan, and Teams is off. Buildkite documents [Teams on every plan](https://buildkite.com/docs/platform/team-management/permissions) (checked 2026-12-26), so the owner turns it on before the spike of [Q-01](#q-01). The Terraform provider still documents it as a Business and Enterprise feature. |
+| <a id="q-11"></a>Q-11 | Does the operator manage unclustered agent tokens? | No. The operator supports the tokens of a cluster only, so `agent_token` is out of scope. |

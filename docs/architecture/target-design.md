@@ -112,8 +112,8 @@ turn on each preview kind that still has resources.
 
 **Implements.** [PR-001](../product/requirements.md#pr-001), [PR-002](../product/requirements.md#pr-002), [PR-009](../product/requirements.md#pr-009)
 
-The 34 Terraform resources become 31 kinds and 3 fields ([PR-001](../product/requirements.md#pr-001)). Cluster-scoped kinds belong to
-the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-consent.md)).
+33 of the 34 Terraform resources become 30 kinds and 3 fields ([PR-001](../product/requirements.md#pr-001)).
+Cluster-scoped kinds belong to the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-consent.md)).
 
 | Terraform resource | Kind or field | Scope | On delete | Live test |
 |---|---|---|---|---|
@@ -122,7 +122,6 @@ the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-cons
 | `cluster_queue` | `ClusterQueue` | Namespace | Delete | No |
 | `cluster_maintainer` | `ClusterMaintainer` | Namespace | Delete | No |
 | `cluster_agent_token` | `ClusterAgentToken` | Namespace | Delete (revoke) | No |
-| `agent_token` | `AgentToken` | Namespace | Delete (revoke) | No |
 | `cluster_secret` | `ClusterSecret` | Namespace | Delete | No |
 | `cluster_agent_trust_policy` | `ClusterAgentTrustPolicy` | Namespace | Delete | No |
 | `cluster_agent_image` | `ClusterAgentImage` | Namespace | Delete | No |
@@ -152,16 +151,22 @@ the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-cons
 | `deployable` (preview) | `Deployable` | Namespace | Archive | No |
 | `release_resource` (preview) | `ReleaseResource` | Namespace | Archive | No |
 
-The column "Live test" says if the kind passed its tests against a real organization ([PR-024](../product/requirements.md#pr-024)).
+The column "Live test" gives the result against a real organization
+([PR-024](../product/requirements.md#pr-024)). `Yes` means that these cases passed, where the kind has
+them: create, no change, drift, update, delete, orphan, adopt, and observe-only. The fake API covers
+the other cases of section 12. `Partly` means that they passed, except for the fields or the cases
+that section 12.1 lists. `No` means that no test ran yet, or that section 12.1 says why none can.
 
 Notes:
 
+* `agent_token`, the unclustered agent token, has no kind, because it is out of scope
+  ([Q-11](../product/requirements.md#q-11)).
 * `Organization` and `OrganizationPipelineSettings` are settings kinds. With `OrganizationBanner`,
   each allows one resource, with the name `default`.
 * The Terraform provider clears the IP allowlists when it destroys `organization`. The operator
   leaves them, because an empty allowlist opens the API to every address.
-* `PipelineWebhookTrigger` and `WorkloadIdentity` also depend on Buildkite previews (checked
-  2026-12-24), so they are off by default too ([PR-002](../product/requirements.md#pr-002)).
+* `PipelineWebhookTrigger`, `WorkloadIdentity`, and `OrganizationRule` also depend on Buildkite
+  previews (checked 2026-12-26), so they are off by default too ([PR-002](../product/requirements.md#pr-002)).
 * A cluster-scoped kind that uses a Secret uses one in the namespace of the operator.
 
 ## 4. Shape of a resource
@@ -473,7 +478,7 @@ The Helm chart has two roles:
 | `bk-operator-platform-editor` | Every kind |
 
 Neither role can write a status. The app team role leaves out the kinds that give access to a whole
-cluster or organization, such as `AgentToken` and `ClusterMaintainer`.
+cluster or organization, such as `ClusterAgentToken` and `ClusterMaintainer`.
 
 ### 6.1 Access of the operator
 
@@ -505,7 +510,7 @@ cluster or organization, such as `AgentToken` and `ClusterMaintainer`.
 
 | Case | Kinds | Behaviour |
 |---|---|---|
-| Buildkite returns the value once | `AgentToken`, `ClusterAgentToken`, `Portal`, `PipelineWebhookTrigger` (its URL) | The operator writes it to the Secret that the spec names. It refuses a Secret that exists and that does not belong to the resource. |
+| Buildkite returns the value once | `ClusterAgentToken`, `Portal`, `PipelineWebhookTrigger` (its URL) | The operator writes it to the Secret that the spec names. It refuses a Secret that exists and that does not belong to the resource. |
 | Buildkite never returns the value | `ClusterSecret`, and parts of `NotificationService` and `PipelineWebhookTrigger` | The spec refers to a Secret. The operator writes the value again when the resource version of the Secret changes. |
 | Buildkite returns the value on request | `TestSuite` (its API token) | The operator writes it to the Secret that the spec names. |
 
@@ -586,7 +591,7 @@ the state.
 * A token that a person revoked in Buildkite reports `ExternalObjectMissing`, and it is not rotated.
 
 Without a policy, a token with `expiresAt` reports `Ready=False` with `TokenExpired` after its
-expiry, not `ExternalObjectMissing`. To replace it, or an `AgentToken`, with an overlap, a user
+expiry, not `ExternalObjectMissing`. To replace it with an overlap, a user
 creates a second resource with another name, description, and Secret. The user points each consumer
 to the new Secret, and then deletes the first resource.
 
@@ -614,10 +619,9 @@ Enterprise plans, and it needs a spike ([Q-02](../product/requirements.md#q-02))
 [Buildkite documentation](https://buildkite.com/docs/apis/workload-identity-federation) limit it
 (checked 2026-12-24):
 
-* The page [Supported APIs and scopes](https://buildkite.com/docs/apis/workload-identity-federation/supported-endpoints)
-  lists unclustered agent tokens, changes to team members, and writes to portals as not supported.
-  An install that uses `AgentToken`, `TeamMember`, or `Portal` then still needs an API token. The
-  spike confirms this.
+* The page [Supported APIs and scopes](https://buildkite.com/docs/apis/workload-identity-federation/supported-endpoints) lists changes to team members and writes to portals as not
+  supported. An install that uses `TeamMember` or `Portal` then still needs an API token. The spike
+  confirms this.
 * Buildkite accepts an OIDC token with a `jti` claim once. The operator therefore has to request a
   new service account token for each exchange.
 * Buildkite has to reach the issuer of the Kubernetes cluster, or an administrator supplies its
@@ -649,6 +653,8 @@ top.
 * It reads `terraform show -json` from standard input, so that no copy with secrets is necessary.
 * It replaces a Buildkite ID with a reference when the state has the target. Otherwise it writes a
   raw ID, and it lists the resource.
+* It lists each `agent_token` as not supported, and leaves it in Terraform. It writes no manifest
+  and no Secret for it.
 * It leaves out an attribute that is null in the state.
 * It writes `archived` and `slug` as the state has them, so an archived pipeline stays archived.
 * It writes a KMS key as the name of an entry in `signing.keys`, and it lists the entries that the
@@ -706,9 +712,41 @@ its acceptance tests. This project does the same.
   held deletion, a rotation that stops after each step, a GraphQL error with HTTP 200, and a 429.
 * Live tests use a name prefix, and a sweeper deletes objects older than 24 hours. One run uses the
   organization at a time. A second token without administrator rights covers permission errors.
-* The test organization is not on the Enterprise plan. Pipeline templates and new EventBridge,
-  Datadog, OpenTelemetry, and Linear notification services have no live test. Previews have none
-  until Buildkite enables them.
+* The API limits are the same on every plan. The test organization can answer [Q-01](../product/requirements.md#q-01) after the owner
+  turns on Teams, because the cost of a read depends on the teams of a pipeline.
+
+### 12.1 Limits of the test organization
+
+The test organization is on the Free plan ([Q-07](../product/requirements.md#q-07)). These gaps come
+from the [pricing](https://buildkite.com/pricing) and [limits](https://buildkite.com/docs/platform/limits)
+pages of Buildkite, and from the documentation of the Terraform provider (checked 2026-12-26):
+
+| Kind or field | Limit | Live test |
+|---|---|---|
+| `Cluster` | One cluster. Buildkite deletes the default cluster only after an administrator [clears the default](https://buildkite.com/docs/pipelines/security/clusters/manage). | All cases, in a run of its own that clears the default first |
+| `Team`, `TeamMember`, `PipelineTeam`, `TestSuiteTeam`, `TeamRegistry` | Teams is off | After the owner turns on Teams |
+| `Pipeline.spec.signing` | Pro or Enterprise | None |
+| `TestSuiteWorkflow` | Pro or Enterprise | None |
+| `PipelineTemplate`, `OrganizationBanner` | Enterprise | None |
+| `NotificationService` for EventBridge, Datadog, OpenTelemetry, and Linear | Enterprise | None. Webhook and Slack work on every plan. |
+| `Organization`, for the [API allowlist](https://buildkite.com/docs/apis/managing-api-tokens) and the revocation of inactive tokens | Enterprise | None for these fields |
+| `TestSuite`, for the [test states](https://buildkite.com/docs/test-engine/test-suites/test-state-and-quarantine) | Pro or Enterprise | None for these fields |
+| `ClusterQueue`, for hosted agents on ARM64 or macOS | Pro or Enterprise | None for these shapes |
+| `OrganizationRule`, `PipelineWebhookTrigger` | Public preview, for [rules](https://buildkite.com/docs/pipelines/security/clusters/rules) and [pipeline triggers](https://buildkite.com/docs/apis/webhooks/incoming/pipeline-triggers) | All cases |
+| `WorkloadIdentity` | [Private preview](https://buildkite.com/docs/apis/workload-identity-federation), on Pro or Enterprise | None |
+| `ClusterCacheRegistry`, `Deployable`, `ReleaseResource` | Previews that Buildkite enables | None until then |
+
+* The run of `Cluster` comes first. It clears the default, deletes the cluster, and lets the
+  operator create it again. The other kinds that need a cluster use the one that this run leaves.
+  Their tests run one at a time, and each one removes its objects.
+* The create of a `Pipeline` is different without Teams (section 4.1), so it needs one live run in
+  each state. Buildkite turns Teams off only after somebody [deletes all teams](https://buildkite.com/docs/platform/team-management/permissions).
+* The API allowlist is the field where a wrong answer of the fake API costs most, because an empty
+  allowlist opens the API to every address. The operator never clears it on a deletion (section 3).
+* The fake API covers each gap. Its answers for these kinds come from the documentation and from the
+  provider, so a mistake there stays hidden until a live test.
+* Buildkite has a 30-day trial. One trial can cover the kinds that need a paid plan, if it includes
+  them ([Q-10](../product/requirements.md#q-10)). It starts when those kinds are ready.
 
 ## 13. Licence
 

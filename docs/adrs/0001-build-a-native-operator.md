@@ -8,10 +8,10 @@ decision-makers: Josh Wright
 
 ## Summary
 
-The project needs a Kubernetes operator that covers the 34 resources of the Buildkite Terraform
-provider. The decision is to write it in Go with controller-runtime: one shared reconciler, and one
-small adapter for each kind. The cost is an adapter written by hand for each kind, where a generator
-could give all of them at once.
+The project needs a Kubernetes operator that covers 33 of the 34 resources of the Buildkite
+Terraform provider. The unclustered `agent_token` is out of scope. The decision is to write it in Go
+with controller-runtime: one shared reconciler, and one small adapter for each kind. The cost is an
+adapter written by hand for each kind, where a generator could give all of them at once.
 
 ## Context
 
@@ -32,7 +32,7 @@ have to fit in the API limits ([PR-021](../product/requirements.md#pr-021)).
 
 Goals:
 
-* **Early coverage.** Most of the 34 resources work soon after the start ([PR-001](../product/requirements.md#pr-001)).
+* **Early coverage.** Most of the 33 resources work soon after the start ([PR-001](../product/requirements.md#pr-001)).
 * **Nothing else to install.** A user needs only this operator and Buildkite.
 * **Batched reads.** One request reads many objects, for the scale of [PR-021](../product/requirements.md#pr-021).
 * **Consent between teams.** A shared object names its users ([PR-015](../product/requirements.md#pr-015)).
