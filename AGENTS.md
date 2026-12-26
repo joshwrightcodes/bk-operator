@@ -29,7 +29,8 @@ Run each tool through mise, because `mise.toml` pins its version.
 
 ## Traps
 
-- A change of behaviour starts in the documents, not in the code.
+- A change of behaviour starts in [the documents](docs/README.md), not in the code. A change of
+  approach needs a [decision record](docs/adrs/README.md).
 - Never edit a generated file, and never merge one by hand. Rebase and run `mise run generate`.
 - Do not copy a file from bk-agent-stack-orchard without a look at its history. That project is
   under the AGPL and has outside contributions, and this one is under the MIT licence.

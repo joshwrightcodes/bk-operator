@@ -6,8 +6,8 @@ project accepts, and they work on it in their own time, so there is no promise o
 ## Make a change
 
 1. **Agree the change first.** For more than a small correction, open an issue and wait until a
-   maintainer agrees. A change of behaviour starts in the documents, and a change of approach needs
-   a decision record.
+   maintainer agrees. A change of behaviour starts in [the documents](docs/README.md), and a change
+   of approach needs a [decision record](docs/adrs/README.md).
 2. **Work on a branch.** Nothing goes to `main` directly.
 3. **Change the documents, then the tests, then the code.** Each change of behaviour starts with a
    failing test.
