@@ -152,9 +152,10 @@ Cluster-scoped kinds belong to the platform team ([ADR-0002](../adrs/0002-scope-
 | `release_resource` (preview) | `ReleaseResource` | Namespace | Archive | No |
 
 The column "Live test" gives the result against a real organization
-([PR-024](../product/requirements.md#pr-024)). `Yes` means that each case of section 12 passed. `Partly`
-means that they passed, except for the fields or the cases that section 12.1 lists. `No` means that
-no test ran yet, or that section 12.1 says why none can.
+([PR-024](../product/requirements.md#pr-024)). `Yes` means that these cases passed, where the kind has
+them: create, no change, drift, update, delete, orphan, adopt, and observe-only. The fake API covers
+the other cases of section 12. `Partly` means that they passed, except for the fields or the cases
+that section 12.1 lists. `No` means that no test ran yet, or that section 12.1 says why none can.
 
 Notes:
 
