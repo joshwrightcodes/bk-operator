@@ -466,8 +466,8 @@ operator cannot create the new token, the old token stays valid, and the resourc
 * Requirement: Each kind MUST pass its tests against the fake API on each pull request. The parity
   table MUST say which kinds also ran against a real organization.
 * Source: answer 7. Status: `accepted`.
-* Acceptance: The table marks pipeline templates, and the notification services that need
-  Enterprise, as not tested live.
+* Acceptance: The table marks each kind that the plan of the test organization does not include as
+  not tested live. Section 12 of the target design lists them.
 
 <a id="pr-025"></a>
 **PR-025: Publish under the MIT licence.**
@@ -495,11 +495,19 @@ Each row is an assumption that no test or answer has confirmed.
 | ID | Question | Used by | Closed by |
 |---|---|---|---|
 | <a id="q-01"></a>Q-01 | What do the batched reads cost for 2,000 pipelines, and which fields does the REST pipeline list return? | [PR-021](#pr-021), [ADR-0003](../adrs/0003-read-in-batches-within-one-rate-budget.md) | A spike on the test organization, before the read cache is built |
-| <a id="q-02"></a>Q-02 | Can the operator use workload identity federation from Kubernetes? | Target design, section 8 | A spike, after Buildkite enables the preview |
+| <a id="q-02"></a>Q-02 | Can the operator use workload identity federation from Kubernetes? | Target design, section 8 | A spike, after Buildkite enables the preview. It needs a Pro or Enterprise plan. |
 | <a id="q-03"></a>Q-03 | Does an archived pipeline keep its name and its slug? The [Buildkite documentation](https://buildkite.com/docs/apis/rest-api/pipelines) says so for the slug, and the Terraform provider for the name (checked 2026-12-25). | [PR-007](#pr-007), [PR-009](#pr-009) | A test on the test organization |
 | <a id="q-04"></a>Q-04 | Does a read return an object immediately after its create? | [PR-006](#pr-006), [ADR-0004](../adrs/0004-prove-ownership-before-a-write.md) | A test on the test organization |
-| <a id="q-05"></a>Q-05 | Is `buildkite.wright.codes` the right API group? It is hard to change after a release. | Every kind | The owner, before the first release |
-| <a id="q-06"></a>Q-06 | Which of the 34 resources does the current Terraform configuration use? | The order of the work | The owner |
-| <a id="q-07"></a>Q-07 | Are teams available on a Pro test organization? The provider documents them as a Business and Enterprise feature. | [PR-024](#pr-024) | The owner, when the test organization exists |
 | <a id="q-08"></a>Q-08 | What does a create do when the requested slug is in use? Buildkite documents a suffix such as `-1` for a derived slug only. | Target design, section 4.1 | A test on the test organization |
 | <a id="q-09"></a>Q-09 | Which GraphQL errors prove that a mutation changed nothing? | [PR-006](#pr-006) | A test on the test organization |
+| <a id="q-10"></a>Q-10 | Can the test organization still start the 30-day trial of Buildkite, and which features does it include? The [pricing page](https://buildkite.com/pricing) calls it an all-access trial (checked 2026-12-26). | [PR-024](#pr-024) | The owner, when the trial starts |
+
+### 6.1 Answered questions
+
+The owner answered these questions on 2026-12-26.
+
+| ID | Question | Answer |
+|---|---|---|
+| <a id="q-05"></a>Q-05 | Is `buildkite.wright.codes` the right API group? | Yes, for now. The owner confirms it again before the first release, because it is hard to change after that. |
+| <a id="q-06"></a>Q-06 | Which of the 34 resources does the current Terraform configuration use? | Assume all of them. The dependencies between the kinds therefore set the order of the work, and preview kinds come last. |
+| <a id="q-07"></a>Q-07 | Are teams available on the test organization? | Not yet. It is on the Free plan, and Teams is off. Buildkite documents [Teams on every plan](https://buildkite.com/docs/platform/team-management/permissions) (checked 2026-12-26), so an administrator can turn it on. The Terraform provider still documents it as a Business and Enterprise feature. |

@@ -706,9 +706,32 @@ its acceptance tests. This project does the same.
   held deletion, a rotation that stops after each step, a GraphQL error with HTTP 200, and a 429.
 * Live tests use a name prefix, and a sweeper deletes objects older than 24 hours. One run uses the
   organization at a time. A second token without administrator rights covers permission errors.
-* The test organization is not on the Enterprise plan. Pipeline templates and new EventBridge,
-  Datadog, OpenTelemetry, and Linear notification services have no live test. Previews have none
-  until Buildkite enables them.
+* The API limits are the same on every plan, so the test organization can answer [Q-01](../product/requirements.md#q-01).
+
+### 12.1 Limits of the test organization
+
+The test organization is on the Free plan ([Q-07](../product/requirements.md#q-07)). These gaps come
+from the [pricing](https://buildkite.com/pricing) and [limits](https://buildkite.com/docs/platform/limits)
+pages of Buildkite, and from the documentation of the Terraform provider (checked 2026-12-26):
+
+| Kind or field | Limit | Live test |
+|---|---|---|
+| `Cluster` | One cluster, and Buildkite does not delete the default cluster | Observe, adopt, and update only |
+| `Team`, `TeamMember`, `PipelineTeam`, `TestSuiteTeam`, `TeamRegistry` | Teams is off | After an administrator turns on Teams |
+| `Pipeline.spec.signing` | Pro or Enterprise | None |
+| `TestSuiteWorkflow` | Pro or Enterprise | None |
+| `PipelineTemplate`, `OrganizationBanner` | Enterprise | None |
+| `NotificationService` for EventBridge, Datadog, OpenTelemetry, and Linear | Enterprise | None. Webhook and Slack work on every plan. |
+| `Organization`, for the revocation of inactive tokens | Enterprise | None for this field |
+| `OrganizationRule` | Buildkite enables it on request | None until then |
+| Preview kinds | Buildkite enables most of them on request | None until then |
+
+* The kinds that need a cluster use the default cluster. Their tests run one at a time, and each one
+  removes its objects.
+* The fake API covers each gap. Its answers for these kinds come from the documentation and from the
+  provider, so a mistake there stays hidden until a live test.
+* Buildkite has a 30-day trial. One trial can cover the kinds that need a paid plan, if it includes
+  them ([Q-10](../product/requirements.md#q-10)). It starts when those kinds are ready.
 
 ## 13. Licence
 
