@@ -348,12 +348,15 @@ operator cannot create the new token, the old token stays valid, and the resourc
 **PR-017: Save one-time values before anything else.**
 
 * Requirement: When Buildkite returns a one-time value, the operator MUST store it in a Secret
-  before it reports success. It MUST NOT overwrite a Secret that the resource does not own.
+  before it reports success. It MUST NOT overwrite or delete a Secret that does not belong to the
+  resource.
 * Source: derived from the Buildkite API, which returns these values once. Status: `proposed`.
 * Acceptance: Given a process that stops after it writes the Secret. When the operator starts again.
   Then the resource becomes ready with the same token, and Buildkite has one token. Given a Secret
   that another owner created. When a resource names it for its token. Then the Secret stays as it
-  is, and Buildkite has no new token.
+  is, and Buildkite has no new token. Given a resource that has its Secret. When a user changes the
+  Secret name in the spec to a Secret of another owner, and deletes the resource. Then the Secret of
+  the other owner is still there.
 
 <a id="pr-028"></a>
 **PR-028: Give the operator only the access that it needs.**

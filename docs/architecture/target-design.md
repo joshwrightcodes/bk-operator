@@ -527,8 +527,8 @@ the UID. These rules follow:
 * A user who can edit Secrets can edit the annotation, but that user can also replace the value. The
   operator therefore never takes an external ID from the annotation alone (section 5.2).
 * When the operator deletes the object, it adds an owner reference to the Secret before it removes
-  the finalizer, and Kubernetes then deletes the Secret. If the object stays in Buildkite, the
-  Secret stays too.
+  the finalizer, and Kubernetes then deletes the Secret. It does this only if the Secret belongs to
+  the resource. If the object stays in Buildkite, the Secret stays too.
 
 If a Secret with a one-time value is lost, the operator reports it. The value cannot come back, so
 the user replaces the resource.
@@ -602,6 +602,9 @@ The mount does not use `subPath`, because the kubelet never refreshes such a fil
 
 * The token SHOULD belong to a Buildkite user that nothing else uses, because the API allowance is
   for each user.
+* The token needs the scope `read_organizations` in each install, because the operator reads the ID
+  of the organization at the start (section 2). The reference page of each kind lists its other
+  scopes.
 * The user has to be an organization administrator for the organization kinds.
 * The operator refuses to manage the membership of the user of its own token, as the Terraform
   provider does.
