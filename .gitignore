@@ -1,0 +1,29 @@
+# The binary that mise run build writes
+/bk-operator
+
+# GoReleaser output, coverage, envtest binaries, and licence texts
+/dist/
+/build/
+
+# Licence texts that scripts/licenses.sh copies for ko (never committed)
+/cmd/bk-operator/kodata/
+
+# Go
+*.test
+*.out
+go.work
+go.work.sum
+
+# Python bytecode of the script tests
+__pycache__/
+
+# Local overrides of mise
+mise.local.toml
+.mise.local.toml
+
+# Editors and operating systems
+.idea/
+.vscode/
+*~
+.DS_Store
+Thumbs.db

@@ -1,0 +1,30 @@
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+imagePullSecrets:
+  - name: registry
+replicas: 2
+networkPolicy:
+  kubernetes:
+    ports: [6443]
+    to:
+      - ipBlock:
+          cidr: 192.0.2.10/32
+  extraEgress:
+    - ports:
+        - port: 4317
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: telemetry
+podAnnotations:
+  example.org/note: text
+podLabels:
+  team: platform
+nodeSelector:
+  kubernetes.io/os: linux
+tolerations:
+  - key: dedicated
+    operator: Exists
+affinity:
+  podAntiAffinity: {}

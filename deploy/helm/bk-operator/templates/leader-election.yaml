@@ -1,0 +1,35 @@
+# The replicas compete for one Lease in the namespace of the release, and record who won as an Event.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "bkop.fullname" . }}-leader-election
+  labels:
+    {{- include "bkop.labels" . | nindent 4 }}
+rules:
+  # RBAC cannot limit a create to one name, because the name is not known when the API server checks
+  # the request.
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [create]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    resourceNames: [bk-operator-leader]
+    verbs: [get, update, patch]
+  - apiGroups: ["", events.k8s.io]
+    resources: [events]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "bkop.fullname" . }}-leader-election
+  labels:
+    {{- include "bkop.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "bkop.fullname" . }}-leader-election
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "bkop.fullname" . }}
+    namespace: {{ .Release.Namespace }}

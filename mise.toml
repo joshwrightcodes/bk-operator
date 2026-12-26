@@ -1,0 +1,181 @@
+# Tool versions and tasks for bk-operator. One file gives a developer and CI the same versions.
+
+# mise.lock uses lockfile format 4, and a mise older than 2026.11.1 refuses to read it. This line
+# makes such a mise name the version it needs.
+min_version = "2026.11.1"
+
+# mise.lock records the download URL and the checksum of each tool for each platform, so an install
+# takes the files that were locked and not whatever a registry serves today. mise run check-lock
+# fails when the lock is behind this file.
+[settings]
+lockfile = true
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64"]
+
+[tools]
+go = "1.27.5"
+golangci-lint = "2.15.0"
+goreleaser = "2.20.2"
+# controller-gen writes the deep copy code and the CRDs from the API types.
+"go:sigs.k8s.io/controller-tools/cmd/controller-gen" = { version = "0.23.0", depends = ["go"] }
+# setup-envtest downloads the API server and the etcd that the integration tests run against. Its
+# version is the version of controller-runtime in go.mod.
+"go:sigs.k8s.io/controller-runtime/tools/setup-envtest" = { version = "0.25.3", depends = ["go"] }
+"go:golang.org/x/vuln/cmd/govulncheck" = { version = "1.9.0", depends = ["go"] }
+"go:github.com/google/go-licenses/v2" = { version = "2.0.1", depends = ["go"] }
+# GoReleaser makes the SBOM of each archive with syft.
+syft = "1.57.1"
+jq = "1.8.2"
+vale = "3.27.0"
+helm = "4.3.2"
+kubeconform = "0.8.0"
+# The smoke deployment builds the image with ko and loads it into a kind cluster.
+kind = "0.33.0"
+ko = "0.19.1"
+kubectl = "1.37.3"
+python = "3.14.10"
+shellcheck = "0.11.0"
+shfmt = "3.14.1"
+ruff = "0.17.6"
+# The original rhysd/actionlint, named by its backend: the registry entry of "actionlint" points to
+# a young fork.
+"aqua:rhysd/actionlint" = "1.7.12"
+zizmor = "1.32.0"
+
+# The oldest and the newest Kubernetes minor version that the project supports, for the integration
+# tests and the schemas of the charts. kubeVersion of the operator chart holds the oldest one too.
+[env]
+KUBERNETES_OLDEST = "1.36.2"
+KUBERNETES_NEWEST = "1.38.0"
+
+[tasks.build]
+description = "Compile every package, and build the operator binary"
+run = ["go build ./...", "go build -trimpath -o . ./cmd/bk-operator"]
+
+[tasks.generate]
+description = "Write the deep copy code and the CRDs from the API types"
+run = "./scripts/generate.sh"
+
+[tasks.check-generate]
+description = "Fail when a generated file is behind the API types"
+run = '''
+set -eu
+./scripts/generate.sh
+# git status also sees a generated file that nobody added yet, which git diff would miss.
+if [ -n "$(git status --porcelain -- api deploy/helm/bk-operator-crds)" ]; then
+  echo "check-generate: a generated file is behind the API types. Run mise run generate and commit the result." >&2
+  git status --short -- api deploy/helm/bk-operator-crds >&2
+  git --no-pager diff -- api deploy/helm/bk-operator-crds >&2
+  exit 1
+fi
+echo "check-generate: the generated files are current"
+'''
+
+[tasks.lint]
+description = "Run the golangci-lint analysis over the Go code"
+run = "golangci-lint run"
+
+[tasks.lint-format]
+description = "Check the formatting that golangci-lint owns"
+run = "golangci-lint fmt --diff"
+
+[tasks.lint-config]
+description = "Check that .golangci.yaml is valid"
+run = "golangci-lint config verify"
+
+[tasks.lint-scripts]
+description = "Lint the shell and Python scripts and the workflows"
+run = '''
+set -euf
+# Only the files that git tracks. set -f turns off globbing, so the unquoted lists split only on
+# white space.
+shell="$(git ls-files '*.sh')"
+python="$(git ls-files '*.py')"
+shellcheck $shell
+# With a style flag, shfmt reads no .editorconfig, so the result is the same on each computer.
+shfmt -i 0 -d $shell
+ruff check --no-cache $python
+ruff format --check --no-cache $python
+actionlint
+# --offline runs the audits that work without the GitHub API. .github also holds the composite action.
+zizmor --offline .github
+'''
+
+[tasks.test]
+description = "Run the unit tests with the race detector"
+run = "go test -race ./..."
+
+[tasks.coverage]
+description = "Run the unit and integration tests with coverage, and fail below the threshold"
+run = "./scripts/test-integration.sh --coverage"
+
+[tasks.integration]
+description = "Run the integration tests against a real API server (envtest)"
+run = "./scripts/test-integration.sh"
+
+[tasks.test-scripts]
+description = "Test the check scripts"
+run = "python3 -m unittest discover -s scripts -p 'test_*.py'"
+
+[tasks.vuln]
+description = "Report known vulnerabilities that the code can reach (govulncheck)"
+run = "govulncheck ./..."
+
+[tasks.check-tidy]
+description = "Fail when go.mod or go.sum differs from what go mod tidy writes"
+run = "go mod tidy -diff"
+
+[tasks.check-lock]
+description = "Fail when mise.lock is behind mise.toml (set GITHUB_TOKEN to avoid the API rate limit)"
+run = '''
+set -eu
+mise lock
+if [ -n "$(git status --porcelain -- mise.lock)" ]; then
+  echo "check-lock: mise.lock is behind mise.toml. Run mise lock and commit the result." >&2
+  git --no-pager diff -- mise.lock >&2
+  exit 1
+fi
+echo "check-lock: mise.lock is current"
+'''
+
+[tasks.check-docs]
+description = "Check the links and line widths of the documents, and the language rules (Vale)"
+run = ["python3 scripts/check-docs.py", "git ls-files -z '*.md' | xargs -0 vale"]
+
+[tasks.check-commits]
+description = "Check the commit messages of this branch"
+run = "python3 scripts/check-commits.py"
+
+[tasks.check-deploy]
+description = "Lint the Helm charts, and validate what they render against the Kubernetes schemas"
+run = "./scripts/check-deploy.sh"
+
+[tasks.licenses]
+description = "Check the licences of the modules that the binary links, and write their texts"
+run = "./scripts/licenses.sh"
+
+[tasks.snapshot]
+description = "Build the release archives, the SBOMs, and the image, without publishing (needs Docker)"
+run = [
+  "goreleaser check",
+  "goreleaser release --snapshot --clean",
+  "./scripts/check-image.sh",
+]
+
+[tasks.smoke]
+description = "Install the charts on a kind cluster, and wait for the operator to be ready (needs Docker)"
+run = "./scripts/smoke.sh"
+
+[tasks.check]
+description = "Run the fast gates, before a pull request. CI runs more: see the task ci"
+depends = ["check-docs", "check-commits", "check-deploy", "check-tidy", "check-lock", "lint",
+           "lint-format", "lint-config", "lint-scripts", "test", "test-scripts"]
+
+# check-generate rewrites the generated files, and the other checks compile them, so it runs first.
+[tasks.ci]
+description = "Run the checks that the CI jobs run"
+run = [
+  { task = "check-generate" },
+  { tasks = ["check", "coverage", "vuln"] },
+  { task = "snapshot" },
+  { task = "smoke" },
+]

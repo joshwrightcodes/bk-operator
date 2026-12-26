@@ -1,0 +1,96 @@
+version: 2
+
+project_name: bk-operator
+
+# The script writes the licence texts of the binary into build/licenses and, for ko, into
+# cmd/bk-operator/kodata/licenses. A release and a snapshot both run it, so no artifact ships
+# without the notices.
+before:
+  hooks:
+    - ./scripts/licenses.sh
+
+builds:
+  - id: bk-operator
+    main: ./cmd/bk-operator
+    binary: bk-operator
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: darwin
+        goarch: amd64
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }} -X main.commit={{ .ShortCommit }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: bk-operator
+    ids: [bk-operator]
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # Setting files replaces the defaults (LICENSE*, README*, CHANGELOG*), so the list keeps
+    # them as globs, which match nothing without an error (CHANGELOG.md exists only after the
+    # first release). It adds the texts of the third-party licences under licenses/.
+    # Each file in the archive takes the time of the commit, and a fixed owner and mode, so that
+    # two builds of one commit give the same archive, byte for byte.
+    builds_info:
+      owner: root
+      group: root
+      mtime: "{{ .CommitDate }}"
+    files:
+      - src: LICENSE*
+        info: &file-info
+          owner: root
+          group: root
+          mode: 0o644
+          mtime: "{{ .CommitDate }}"
+      - src: README*
+        info: *file-info
+      - src: CHANGELOG*
+        info: *file-info
+      - src: build/licenses/**
+        dst: licenses
+        strip_parent: false
+        info: *file-info
+
+# Each archive gets an SPDX SBOM from syft.
+sboms:
+  - artifacts: archive
+
+changelog:
+  disable: true
+
+checksum:
+  name_template: checksums.txt
+
+# No workflow publishes a release yet, so GoReleaser never touches one. The release workflow has to
+# decide how the image and the archives are signed first.
+release:
+  disable: true
+
+kos:
+  - id: bk-operator
+    build: bk-operator
+    base_image: gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+    repositories: [ghcr.io/joshwrightcodes/bk-operator]
+    platforms: [linux/amd64, linux/arm64]
+    # No latest tag, because it moves, and a cluster pins a version.
+    tags:
+      - "{{ .Tag }}"
+      - "{{ .Version }}"
+    bare: true
+    creation_time: "{{ .CommitTimestamp }}"
+    ko_data_creation_time: "{{ .CommitTimestamp }}"
+    # The SBOM of ko has no signature, so it is off.
+    sbom: none
+    # The kodata directory holds the licence texts (scripts/licenses.sh), which ko copies to
+    # /var/run/ko/licenses in the image. The OCI annotations go on the manifest, and the same
+    # keys are labels of the image configuration, which docker inspect shows.
+    labels:
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.source: https://github.com/joshwrightcodes/bk-operator
+    annotations:
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.source: https://github.com/joshwrightcodes/bk-operator

@@ -1,0 +1,43 @@
+image:
+  repository: ghcr.io/joshwrightcodes/bk-operator
+  # The tag defaults to the appVersion of the chart. A digest pins the image, and wins over the tag.
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# imagePullSecrets names the Secrets that the kubelet uses to pull the image from a private registry.
+# Each entry is {name: <secret>}.
+imagePullSecrets: []
+
+# One replica works, and the others wait for its Lease.
+replicas: 1
+
+# networkPolicy limits the traffic of the pod, where the network plugin of the cluster enforces it.
+networkPolicy:
+  enabled: true
+  # kubernetes is the API server. Most plugins see the port of the server itself, and not the port of
+  # the Service: 6443 on many clusters, and 443 on many managed ones. "to" takes NetworkPolicy peers,
+  # such as the address of the server. Without peers, any address is allowed on these ports.
+  kubernetes:
+    ports: [443, 6443]
+    to: []
+  # buildkite is the Buildkite API. Its addresses can change, so the default allows any address.
+  buildkite:
+    ports: [443]
+    to: []
+  # extraEgress holds more egress rules, for example for an OpenTelemetry Collector.
+  extraEgress: []
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+podAnnotations: {}
+# The selector labels of the chart win over a label with the same key.
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

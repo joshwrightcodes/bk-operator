@@ -1,0 +1,6 @@
+# actionlint 1.7.12 does not know the self-repository syntax of GitHub ("uses: $/path"), which zizmor
+# asks for. Remove this when actionlint accepts it.
+paths:
+  .github/workflows/**/*.yml:
+    ignore:
+      - 'specifying action "\$/\.github/actions/[a-z-]+" in invalid format because ref is missing'

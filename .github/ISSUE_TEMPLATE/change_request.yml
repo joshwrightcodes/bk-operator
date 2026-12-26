@@ -1,0 +1,23 @@
+name: Change request
+description: The project should do something that the documents do not state yet.
+labels: ["change"]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What a person can do after this change that they cannot do now.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What fails today, how often, and what it costs.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: The other ways to reach the same outcome, and why they are worse.

@@ -1,0 +1,13 @@
+apiVersion: v2
+name: bk-operator
+description: A Kubernetes operator that manages the objects of a Buildkite organization.
+type: application
+# The chart and the operator release together. 0.0.0 means that no release exists yet.
+version: 0.0.0
+appVersion: "0.0.0"
+# The oldest version that the tests cover, KUBERNETES_OLDEST of mise.toml. "-0" lets a version with a
+# suffix pass, such as v1.36.2-eks-1234567.
+kubeVersion: ">=1.36.0-0"
+home: https://github.com/joshwrightcodes/bk-operator
+sources:
+  - https://github.com/joshwrightcodes/bk-operator

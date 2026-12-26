@@ -1,0 +1,11 @@
+name: Question
+description: A question about how to use or run the operator.
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What you want to know, and what you already read. Never paste a token or a Secret.
+    validations:
+      required: true
