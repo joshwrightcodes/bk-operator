@@ -1,0 +1,4 @@
+organization: example
+credentials:
+  secretName: buildkite
+deletion: {maxPerHour: -1}

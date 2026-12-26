@@ -1,1 +1,4 @@
+organization: example
+credentials:
+  secretName: buildkite
 image: {digest: "sha256:ABC"}

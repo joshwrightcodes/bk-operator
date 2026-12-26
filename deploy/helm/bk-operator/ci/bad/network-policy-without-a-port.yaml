@@ -1,3 +1,6 @@
+organization: example
+credentials:
+  secretName: buildkite
 networkPolicy:
   kubernetes:
     ports: []

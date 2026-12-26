@@ -1,1 +1,4 @@
+organization: example
+credentials:
+  secretName: buildkite
 replica: 2
