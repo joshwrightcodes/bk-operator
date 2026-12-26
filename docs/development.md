@@ -28,7 +28,7 @@ kubelet refuses cgroup v1.
 | `mise run lint` | Run golangci-lint |
 | `mise run check-deploy` | Check the Helm charts |
 | `mise run snapshot` | Build the release archives and the image, without publishing |
-| `mise run smoke` | Install the charts on a kind cluster |
+| `mise run smoke` | Run the life of a resource on a kind cluster. `mise run smoke oldest` uses the oldest Kubernetes version. |
 | `mise run check` | Run the fast gates. CI also runs `check-generate`, `coverage`, `vuln`, `snapshot`, and `smoke`. |
 | `mise run ci` | Run what the CI jobs run |
 
@@ -37,8 +37,12 @@ kubelet refuses cgroup v1.
 The operator uses `KUBECONFIG`, then the service account of its pod, then `~/.kube/config`:
 
 ```sh
-mise x -- go run ./cmd/bk-operator
+kubectl apply -f deploy/helm/bk-operator-crds/templates
+mise x -- go run ./cmd/bk-operator -namespace default -settings settings.yaml -token-file token
 ```
+
+`settings.yaml` has the same keys as the values of the chart, and only `organization` is required.
+The operator changes real objects of that organization.
 
 `mise x -- go run ./cmd/bk-operator -help` lists the flags.
 
@@ -58,13 +62,39 @@ kind delete cluster --name bk-operator-smoke
 | `api/v1alpha1` | The API types, one file for each kind |
 | `cmd/bk-operator` | The entry point: flags, version, and exit status |
 | `internal/buildkite` | The Buildkite client: one transport with the rate budget, and the snapshot of the batched reads |
-| `internal/operator` | The controller manager |
+| `internal/operator` | The controller manager, and the wiring of the other packages |
+| `internal/controller` | The reconciler that every kind shares |
+| `internal/kinds` | The adapter of each kind, one file for each |
+| `internal/buildkite` | The Buildkite client, the rate budget, and the batched reads |
+| `internal/settings` | The install settings |
+| `internal/ledger` | The records of the install: its organization, and its deletions of the last hour |
+| `internal/telemetry` | The export through OpenTelemetry |
 | `internal/repocheck` | Tests of the rules of the repository |
 | `test/fakebuildkite` | The fake Buildkite API, one file for each family of objects |
 | `test/integration` | Tests against a real API server, behind the `integration` build tag |
+| `test/fakebuildkite` | The Buildkite API in memory, which the tests use |
+| `test/smoke` | What the smoke test adds to its cluster |
 | `deploy/helm/bk-operator` | The chart of the operator |
 | `deploy/helm/bk-operator-crds` | The chart of the CRDs, which `mise run generate` writes |
 | `scripts` | The scripts behind the tasks |
+
+## Add a kind
+
+`Cluster` is the example to copy. The shared reconciler owns the finalizer, the conditions, the
+references, the adoption, the creates, and the deletions, so a kind only maps fields and calls the
+API.
+
+1. Write the types in `api/v1alpha1/<kind>_types.go`. Put `ManagementSpec` in the spec and
+   `ManagedStatus` in the status, and add the methods of `controller.Resource`. A shared kind also
+   has `Consent`. An optional field is a pointer without a default, because the operator must not
+   manage a field that the spec leaves out. Then run `mise run generate`.
+2. Write the adapter in `internal/kinds/<kind>.go`, and add it to `kinds.Add`. An adapter returns
+   each error of the client unchanged, and `Create` sends its request once.
+3. Add the family of objects to `test/fakebuildkite`.
+4. Add the kind to the roles in `deploy/helm/bk-operator/templates/rbac.yaml`.
+5. Test the life of the kind in `test/integration`. The rules of the shared reconciler have their
+   tests in `internal/controller`.
+6. Write the reference page in `docs/kinds`.
 
 ## Generated files
 
