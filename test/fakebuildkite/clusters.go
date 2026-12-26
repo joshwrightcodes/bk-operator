@@ -25,32 +25,32 @@ type Cluster struct {
 
 // clusterFields are the fields that a request can set. A missing field stays as it is.
 type clusterFields struct {
-	Name           *string `json:"name"`
-	Description    *string `json:"description"`
-	Emoji          *string `json:"emoji"`
-	Color          *string `json:"color"`
-	DefaultQueueID *string `json:"default_queue_id"`
+	Name           optional `json:"name"`
+	Description    optional `json:"description"`
+	Emoji          optional `json:"emoji"`
+	Color          optional `json:"color"`
+	DefaultQueueID optional `json:"default_queue_id"`
 }
 
 func (c *Cluster) set(fields clusterFields) {
-	if fields.Name != nil {
-		c.Name = *fields.Name
+	if fields.Name.present {
+		c.Name = fields.Name.text()
 	}
 
-	if fields.Description != nil {
-		c.Description = fields.Description
+	if fields.Description.present {
+		c.Description = fields.Description.value
 	}
 
-	if fields.Emoji != nil {
-		c.Emoji = blankIsNull(*fields.Emoji)
+	if fields.Emoji.present {
+		c.Emoji = blankIsNull(fields.Emoji.text())
 	}
 
-	if fields.Color != nil {
-		c.Color = blankIsNull(*fields.Color)
+	if fields.Color.present {
+		c.Color = blankIsNull(fields.Color.text())
 	}
 
-	if fields.DefaultQueueID != nil {
-		c.DefaultQueueID = fields.DefaultQueueID
+	if fields.DefaultQueueID.present {
+		c.DefaultQueueID = fields.DefaultQueueID.value
 	}
 }
 
@@ -90,7 +90,7 @@ func (f *Fake) createCluster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if fields.Name == nil || strings.TrimSpace(*fields.Name) == "" {
+	if strings.TrimSpace(fields.Name.text()) == "" {
 		refuse(w, http.StatusUnprocessableEntity, "Validation failed: Name can't be blank")
 
 		return
@@ -109,7 +109,7 @@ func updateCluster(w http.ResponseWriter, r *http.Request, cluster *Cluster) {
 		return
 	}
 
-	if fields.Name != nil && strings.TrimSpace(*fields.Name) == "" {
+	if fields.Name.present && strings.TrimSpace(fields.Name.text()) == "" {
 		refuse(w, http.StatusUnprocessableEntity, "Validation failed: Name can't be blank")
 
 		return

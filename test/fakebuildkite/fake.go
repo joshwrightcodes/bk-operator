@@ -447,6 +447,27 @@ func (l *limit) write(header http.Header, now time.Time) {
 	header.Set(l.prefix+"Reset", strconv.Itoa(l.seconds(now)))
 }
 
+// optional is a text field of a request, which can be missing, null, or a value.
+type optional struct {
+	present bool
+	value   *string
+}
+
+// UnmarshalJSON runs only for a field that the request has.
+func (o *optional) UnmarshalJSON(text []byte) error {
+	o.present = true
+
+	return json.Unmarshal(text, &o.value)
+}
+
+func (o optional) text() string {
+	if o.value == nil {
+		return ""
+	}
+
+	return *o.value
+}
+
 func reply(w http.ResponseWriter, status int, body any) {
 	text, err := json.Marshal(body)
 	if err != nil {

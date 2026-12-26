@@ -57,8 +57,10 @@ kind delete cluster --name bk-operator-smoke
 |---|---|
 | `api/v1alpha1` | The API types, one file for each kind |
 | `cmd/bk-operator` | The entry point: flags, version, and exit status |
+| `internal/buildkite` | The Buildkite client: one transport with the rate budget, and the snapshot of the batched reads |
 | `internal/operator` | The controller manager |
 | `internal/repocheck` | Tests of the rules of the repository |
+| `test/fakebuildkite` | The fake Buildkite API, one file for each family of objects |
 | `test/integration` | Tests against a real API server, behind the `integration` build tag |
 | `deploy/helm/bk-operator` | The chart of the operator |
 | `deploy/helm/bk-operator-crds` | The chart of the CRDs, which `mise run generate` writes |

@@ -48,7 +48,7 @@ type GraphQLError struct {
 }
 
 func (e *GraphQLError) Error() string {
-	return fmt.Sprintf("Buildkite refused %s: %s", e.Operation, strings.Join(e.Messages, "; "))
+	return fmt.Sprintf("Buildkite refused %s: %s", e.Operation, truncate(strings.Join(e.Messages, "; ")))
 }
 
 // IsNotFound reports a 404. Buildkite also answers 404 when the token has no access, so this is no
