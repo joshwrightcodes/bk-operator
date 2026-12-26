@@ -116,6 +116,7 @@ class CheckTest(unittest.TestCase):
         for bot in (
             "49699333+dependabot[bot]@users.noreply.github.com",
             "41898282+github-actions[bot]@users.noreply.github.com",
+            "1+bk-operator-release[bot]@users.noreply.github.com",
         ):
             self.assertEqual(check_commits.check_signoff("r", "build: bump", bot), [])
 

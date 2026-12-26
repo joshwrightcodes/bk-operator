@@ -104,7 +104,7 @@ def commits(base: str) -> list[tuple[str, str, str, str]]:
     return out
 
 
-BOTS = ("dependabot[bot]", "renovate[bot]", "github-actions[bot]")
+BOTS = ("dependabot[bot]", "renovate[bot]", "github-actions[bot]", "bk-operator-release[bot]")
 
 
 def trailer_block(message: str) -> str:
