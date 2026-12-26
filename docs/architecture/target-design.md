@@ -154,8 +154,8 @@ the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-cons
 
 The column "Live test" gives the result against a real organization
 ([PR-024](../product/requirements.md#pr-024)). `Yes` means that each case of section 12 passed. `Partly`
-means that they passed, except for the fields or the cases that section 12.1 lists. `No` means that no
-test ran yet, or that section 12.1 says why none can.
+means that they passed, except for the fields or the cases that section 12.1 lists. `No` means that
+no test ran yet, or that section 12.1 says why none can.
 
 Notes:
 
