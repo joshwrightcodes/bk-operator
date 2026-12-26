@@ -26,7 +26,8 @@ Each requirement has a source and a status:
 * The status is `proposed`, `accepted`, or `out of scope`. Only the owner accepts a requirement.
 
 The sources name these statements: the brief (2026-12-24), the numbered answers to the interview
-(2026-12-24), and the review of the first pull request (2026-12-25).
+(2026-12-24), the review of the first pull request (2026-12-25), and the answers in [section 6.1](#61-answered-questions)
+(2026-12-26).
 
 `UNKNOWN` shows a value that no source gives yet, with its owner and its trigger.
 
@@ -465,9 +466,9 @@ operator cannot create the new token, the old token stays valid, and the resourc
 
 * Requirement: Each kind MUST pass its tests against the fake API on each pull request. The parity
   table MUST say which kinds also ran against a real organization.
-* Source: answer 7. Status: `accepted`.
-* Acceptance: The table marks each kind that the plan of the test organization does not include as
-  not tested live. Section 12 of the target design lists them.
+* Source: answer 7, and the answer to [Q-07](#q-07) (2026-12-26). Status: `accepted`.
+* Acceptance: The table has `Yes`, `Partly`, or `No` for the live test of each kind. Section 12.1 of
+  the target design gives the reason for each kind or field that the test organization cannot test.
 
 <a id="pr-025"></a>
 **PR-025: Publish under the MIT licence.**
@@ -500,14 +501,16 @@ Each row is an assumption that no test or answer has confirmed.
 | <a id="q-04"></a>Q-04 | Does a read return an object immediately after its create? | [PR-006](#pr-006), [ADR-0004](../adrs/0004-prove-ownership-before-a-write.md) | A test on the test organization |
 | <a id="q-08"></a>Q-08 | What does a create do when the requested slug is in use? Buildkite documents a suffix such as `-1` for a derived slug only. | Target design, section 4.1 | A test on the test organization |
 | <a id="q-09"></a>Q-09 | Which GraphQL errors prove that a mutation changed nothing? | [PR-006](#pr-006) | A test on the test organization |
-| <a id="q-10"></a>Q-10 | Can the test organization still start the 30-day trial of Buildkite, and which features does it include? The [pricing page](https://buildkite.com/pricing) calls it an all-access trial (checked 2026-12-26). | [PR-024](#pr-024) | The owner, when the trial starts |
+| <a id="q-05"></a>Q-05 | Is `buildkite.wright.codes` the right API group? It is hard to change after a release. The owner keeps it for now (2026-12-26). | Every kind | The owner, before the first release |
+| <a id="q-10"></a>Q-10 | Can the test organization still start the 30-day trial of Buildkite, and does it include the Enterprise features? The [pricing page](https://buildkite.com/pricing) calls it an all-access trial (checked 2026-12-26). | [PR-024](#pr-024), [Q-02](#q-02) | The owner asks Buildkite, before the work on the first kind that needs a paid plan |
+| <a id="q-11"></a>Q-11 | Does the real organization still use unclustered agents, and is the test organization from before 2024-02-26? Buildkite calls these agents [deprecated](https://buildkite.com/docs/agent/self-hosted/tokens) (checked 2026-12-26). | [PR-001](#pr-001), [PR-024](#pr-024) | The owner, before the work on `AgentToken` |
 
 ### 6.1 Answered questions
 
-The owner answered these questions on 2026-12-26.
+The owner answered these questions on 2026-12-26. An answer that needs a later step names its owner
+and its trigger.
 
 | ID | Question | Answer |
 |---|---|---|
-| <a id="q-05"></a>Q-05 | Is `buildkite.wright.codes` the right API group? | Yes, for now. The owner confirms it again before the first release, because it is hard to change after that. |
 | <a id="q-06"></a>Q-06 | Which of the 34 resources does the current Terraform configuration use? | Assume all of them. The dependencies between the kinds therefore set the order of the work, and preview kinds come last. |
-| <a id="q-07"></a>Q-07 | Are teams available on the test organization? | Not yet. It is on the Free plan, and Teams is off. Buildkite documents [Teams on every plan](https://buildkite.com/docs/platform/team-management/permissions) (checked 2026-12-26), so an administrator can turn it on. The Terraform provider still documents it as a Business and Enterprise feature. |
+| <a id="q-07"></a>Q-07 | Are teams available on the test organization? | Not yet. It is on the Free plan, and Teams is off. Buildkite documents [Teams on every plan](https://buildkite.com/docs/platform/team-management/permissions) (checked 2026-12-26), so the owner turns it on before the spike of [Q-01](#q-01). The Terraform provider still documents it as a Business and Enterprise feature. |

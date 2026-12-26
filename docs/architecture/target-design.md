@@ -152,7 +152,10 @@ the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-cons
 | `deployable` (preview) | `Deployable` | Namespace | Archive | No |
 | `release_resource` (preview) | `ReleaseResource` | Namespace | Archive | No |
 
-The column "Live test" says if the kind passed its tests against a real organization ([PR-024](../product/requirements.md#pr-024)).
+The column "Live test" gives the result against a real organization
+([PR-024](../product/requirements.md#pr-024)). `Yes` means that each case of section 12 passed. `Partly`
+means that they passed, except for the fields or the cases that section 12.1 lists. `No` means that no
+test ran yet, or that section 12.1 says why none can.
 
 Notes:
 
@@ -160,8 +163,8 @@ Notes:
   each allows one resource, with the name `default`.
 * The Terraform provider clears the IP allowlists when it destroys `organization`. The operator
   leaves them, because an empty allowlist opens the API to every address.
-* `PipelineWebhookTrigger` and `WorkloadIdentity` also depend on Buildkite previews (checked
-  2026-12-24), so they are off by default too ([PR-002](../product/requirements.md#pr-002)).
+* `PipelineWebhookTrigger`, `WorkloadIdentity`, and `OrganizationRule` also depend on Buildkite
+  previews (checked 2026-12-26), so they are off by default too ([PR-002](../product/requirements.md#pr-002)).
 * A cluster-scoped kind that uses a Secret uses one in the namespace of the operator.
 
 ## 4. Shape of a resource
@@ -706,7 +709,8 @@ its acceptance tests. This project does the same.
   held deletion, a rotation that stops after each step, a GraphQL error with HTTP 200, and a 429.
 * Live tests use a name prefix, and a sweeper deletes objects older than 24 hours. One run uses the
   organization at a time. A second token without administrator rights covers permission errors.
-* The API limits are the same on every plan, so the test organization can answer [Q-01](../product/requirements.md#q-01).
+* The API limits are the same on every plan. The test organization can answer [Q-01](../product/requirements.md#q-01) after the owner
+  turns on Teams, because the cost of a read depends on the teams of a pipeline.
 
 ### 12.1 Limits of the test organization
 
@@ -716,18 +720,27 @@ pages of Buildkite, and from the documentation of the Terraform provider (checke
 
 | Kind or field | Limit | Live test |
 |---|---|---|
-| `Cluster` | One cluster, and Buildkite does not delete the default cluster | Observe, adopt, and update only |
-| `Team`, `TeamMember`, `PipelineTeam`, `TestSuiteTeam`, `TeamRegistry` | Teams is off | After an administrator turns on Teams |
+| `Cluster` | One cluster. Buildkite deletes the default cluster only after an administrator [clears the default](https://buildkite.com/docs/pipelines/security/clusters/manage). | All cases, in a run of its own that clears the default first |
+| `Team`, `TeamMember`, `PipelineTeam`, `TestSuiteTeam`, `TeamRegistry` | Teams is off | After the owner turns on Teams |
+| `AgentToken` | Only an organization from before 2024-02-26 has [unclustered agents](https://buildkite.com/docs/agent/self-hosted/tokens) | None, if the test organization is newer ([Q-11](../product/requirements.md#q-11)) |
 | `Pipeline.spec.signing` | Pro or Enterprise | None |
 | `TestSuiteWorkflow` | Pro or Enterprise | None |
 | `PipelineTemplate`, `OrganizationBanner` | Enterprise | None |
 | `NotificationService` for EventBridge, Datadog, OpenTelemetry, and Linear | Enterprise | None. Webhook and Slack work on every plan. |
-| `Organization`, for the revocation of inactive tokens | Enterprise | None for this field |
-| `OrganizationRule` | Buildkite enables it on request | None until then |
-| Preview kinds | Buildkite enables most of them on request | None until then |
+| `Organization`, for the [API allowlist](https://buildkite.com/docs/apis/managing-api-tokens) and the revocation of inactive tokens | Enterprise | None for these fields |
+| `TestSuite`, for the [test states](https://buildkite.com/docs/test-engine/test-suites/test-state-and-quarantine) | Pro or Enterprise | None for these fields |
+| `ClusterQueue`, for hosted agents on ARM64 or macOS | Pro or Enterprise | None for these shapes |
+| `OrganizationRule`, `PipelineWebhookTrigger` | Public preview, for [rules](https://buildkite.com/docs/pipelines/security/clusters/rules) and [pipeline triggers](https://buildkite.com/docs/apis/webhooks/incoming/pipeline-triggers) | All cases |
+| `WorkloadIdentity` | [Private preview](https://buildkite.com/docs/apis/workload-identity-federation), on Pro or Enterprise | None |
+| `ClusterCacheRegistry`, `Deployable`, `ReleaseResource` | Previews that Buildkite enables | None until then |
 
-* The kinds that need a cluster use the default cluster. Their tests run one at a time, and each one
-  removes its objects.
+* The run of `Cluster` comes first. It clears the default, deletes the cluster, and lets the
+  operator create it again. The other kinds that need a cluster use the one that this run leaves.
+  Their tests run one at a time, and each one removes its objects.
+* The create of a `Pipeline` is different without Teams (section 4.1), so it needs one live run in
+  each state. Buildkite turns Teams off only after somebody [deletes all teams](https://buildkite.com/docs/platform/team-management/permissions).
+* The API allowlist is the field where a wrong answer of the fake API costs most, because an empty
+  allowlist opens the API to every address. The operator never clears it on a deletion (section 3).
 * The fake API covers each gap. Its answers for these kinds come from the documentation and from the
   provider, so a mistake there stays hidden until a live test.
 * Buildkite has a 30-day trial. One trial can cover the kinds that need a paid plan, if it includes
