@@ -162,7 +162,7 @@ run = [
 ]
 
 [tasks.smoke]
-description = "Install the charts on a kind cluster, and wait for the operator to be ready (needs Docker)"
+description = "Run the life of a resource on a kind cluster: smoke [oldest|newest] (needs Docker)"
 run = "./scripts/smoke.sh"
 
 [tasks.check]
@@ -177,5 +177,6 @@ run = [
   { task = "check-generate" },
   { tasks = ["check", "coverage", "vuln"] },
   { task = "snapshot" },
-  { task = "smoke" },
+  { task = "smoke", args = ["oldest"] },
+  { task = "smoke", args = ["newest"] },
 ]
