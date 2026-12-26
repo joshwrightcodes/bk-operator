@@ -21,7 +21,7 @@ in plain text.
 
 These facts about the provider were checked on 2026-12-24, at commit `9f15efd`:
 
-* `buildkite_agent_token` and `buildkite_cluster_agent_token` have no import. After Terraform
+* `buildkite_cluster_agent_token` has no import. After Terraform
   forgets a token, only the earlier state can bring it back.
 * `value_wo` of a cluster secret, and the write-only values of a notification service, are never in
   the state.
@@ -46,6 +46,8 @@ Goals:
 Non-goals:
 
 * Objects that only the Buildkite interface manages.
+* Unclustered agent tokens. `bk-migrate` lists each `buildkite_agent_token` as not supported, and
+  leaves it in Terraform.
 * A migration from another tool.
 
 ## Options considered
@@ -88,7 +90,7 @@ Terraform does not know are outside the migration.
    the archive state.
 
 To go back, the team returns the batch to `ObserveOnly`, and it imports the objects into Terraform.
-For the two token resources, it restores the entries from the saved state instead.
+For `buildkite_cluster_agent_token`, it restores the entry from the saved state instead.
 
 `bk-migrate` MUST write each secret value directly to a Kubernetes Secret. It MUST NOT write one to
 a file, the terminal, or a log. It MUST list the values that the state does not hold.
@@ -110,7 +112,7 @@ Bad:
 
 ## Confirmation
 
-* A test converts a state with each of the 34 resources, and compares it with the fake API
+* A test converts a state with each of the 33 resources, and compares it with the fake API
   ([PR-019](../product/requirements.md#pr-019)).
 * The guide is run in both directions on the test organization ([PR-020](../product/requirements.md#pr-020)).
 * A test searches the output of the command for a known secret marker.

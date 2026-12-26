@@ -112,8 +112,8 @@ turn on each preview kind that still has resources.
 
 **Implements.** [PR-001](../product/requirements.md#pr-001), [PR-002](../product/requirements.md#pr-002), [PR-009](../product/requirements.md#pr-009)
 
-The 34 Terraform resources become 31 kinds and 3 fields ([PR-001](../product/requirements.md#pr-001)). Cluster-scoped kinds belong to
-the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-consent.md)).
+33 of the 34 Terraform resources become 30 kinds and 3 fields ([PR-001](../product/requirements.md#pr-001)).
+Cluster-scoped kinds belong to the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-consent.md)).
 
 | Terraform resource | Kind or field | Scope | On delete | Live test |
 |---|---|---|---|---|
@@ -122,7 +122,6 @@ the platform team ([ADR-0002](../adrs/0002-scope-kinds-by-owner-and-require-cons
 | `cluster_queue` | `ClusterQueue` | Namespace | Delete | No |
 | `cluster_maintainer` | `ClusterMaintainer` | Namespace | Delete | No |
 | `cluster_agent_token` | `ClusterAgentToken` | Namespace | Delete (revoke) | No |
-| `agent_token` | `AgentToken` | Namespace | Delete (revoke) | No |
 | `cluster_secret` | `ClusterSecret` | Namespace | Delete | No |
 | `cluster_agent_trust_policy` | `ClusterAgentTrustPolicy` | Namespace | Delete | No |
 | `cluster_agent_image` | `ClusterAgentImage` | Namespace | Delete | No |
@@ -159,6 +158,8 @@ no test ran yet, or that section 12.1 says why none can.
 
 Notes:
 
+* `agent_token`, the unclustered agent token, has no kind, because it is out of scope
+  ([Q-11](../product/requirements.md#q-11)).
 * `Organization` and `OrganizationPipelineSettings` are settings kinds. With `OrganizationBanner`,
   each allows one resource, with the name `default`.
 * The Terraform provider clears the IP allowlists when it destroys `organization`. The operator
@@ -476,7 +477,7 @@ The Helm chart has two roles:
 | `bk-operator-platform-editor` | Every kind |
 
 Neither role can write a status. The app team role leaves out the kinds that give access to a whole
-cluster or organization, such as `AgentToken` and `ClusterMaintainer`.
+cluster or organization, such as `ClusterAgentToken` and `ClusterMaintainer`.
 
 ### 6.1 Access of the operator
 
@@ -508,7 +509,7 @@ cluster or organization, such as `AgentToken` and `ClusterMaintainer`.
 
 | Case | Kinds | Behaviour |
 |---|---|---|
-| Buildkite returns the value once | `AgentToken`, `ClusterAgentToken`, `Portal`, `PipelineWebhookTrigger` (its URL) | The operator writes it to the Secret that the spec names. It refuses a Secret that exists and that does not belong to the resource. |
+| Buildkite returns the value once | `ClusterAgentToken`, `Portal`, `PipelineWebhookTrigger` (its URL) | The operator writes it to the Secret that the spec names. It refuses a Secret that exists and that does not belong to the resource. |
 | Buildkite never returns the value | `ClusterSecret`, and parts of `NotificationService` and `PipelineWebhookTrigger` | The spec refers to a Secret. The operator writes the value again when the resource version of the Secret changes. |
 | Buildkite returns the value on request | `TestSuite` (its API token) | The operator writes it to the Secret that the spec names. |
 
@@ -589,7 +590,7 @@ the state.
 * A token that a person revoked in Buildkite reports `ExternalObjectMissing`, and it is not rotated.
 
 Without a policy, a token with `expiresAt` reports `Ready=False` with `TokenExpired` after its
-expiry, not `ExternalObjectMissing`. To replace it, or an `AgentToken`, with an overlap, a user
+expiry, not `ExternalObjectMissing`. To replace it with an overlap, a user
 creates a second resource with another name, description, and Secret. The user points each consumer
 to the new Secret, and then deletes the first resource.
 
@@ -617,10 +618,9 @@ Enterprise plans, and it needs a spike ([Q-02](../product/requirements.md#q-02))
 [Buildkite documentation](https://buildkite.com/docs/apis/workload-identity-federation) limit it
 (checked 2026-12-24):
 
-* The page [Supported APIs and scopes](https://buildkite.com/docs/apis/workload-identity-federation/supported-endpoints)
-  lists unclustered agent tokens, changes to team members, and writes to portals as not supported.
-  An install that uses `AgentToken`, `TeamMember`, or `Portal` then still needs an API token. The
-  spike confirms this.
+* The page [Supported APIs and scopes](https://buildkite.com/docs/apis/workload-identity-federation/supported-endpoints) lists changes to team members and writes to portals as not
+  supported. An install that uses `TeamMember` or `Portal` then still needs an API token. The spike
+  confirms this.
 * Buildkite accepts an OIDC token with a `jti` claim once. The operator therefore has to request a
   new service account token for each exchange.
 * Buildkite has to reach the issuer of the Kubernetes cluster, or an administrator supplies its
@@ -652,6 +652,8 @@ top.
 * It reads `terraform show -json` from standard input, so that no copy with secrets is necessary.
 * It replaces a Buildkite ID with a reference when the state has the target. Otherwise it writes a
   raw ID, and it lists the resource.
+* It lists each `agent_token` as not supported, and leaves it in Terraform. It writes no manifest
+  and no Secret for it.
 * It leaves out an attribute that is null in the state.
 * It writes `archived` and `slug` as the state has them, so an archived pipeline stays archived.
 * It writes a KMS key as the name of an entry in `signing.keys`, and it lists the entries that the
@@ -722,7 +724,6 @@ pages of Buildkite, and from the documentation of the Terraform provider (checke
 |---|---|---|
 | `Cluster` | One cluster. Buildkite deletes the default cluster only after an administrator [clears the default](https://buildkite.com/docs/pipelines/security/clusters/manage). | All cases, in a run of its own that clears the default first |
 | `Team`, `TeamMember`, `PipelineTeam`, `TestSuiteTeam`, `TeamRegistry` | Teams is off | After the owner turns on Teams |
-| `AgentToken` | Only an organization from before 2024-02-26 has [unclustered agents](https://buildkite.com/docs/agent/self-hosted/tokens) | None, if the test organization is newer ([Q-11](../product/requirements.md#q-11)) |
 | `Pipeline.spec.signing` | Pro or Enterprise | None |
 | `TestSuiteWorkflow` | Pro or Enterprise | None |
 | `PipelineTemplate`, `OrganizationBanner` | Enterprise | None |

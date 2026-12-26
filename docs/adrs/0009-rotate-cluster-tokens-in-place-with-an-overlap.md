@@ -24,9 +24,6 @@ The [Buildkite documentation](https://buildkite.com/docs/agent/self-hosted/token
 * Buildkite returns the value only in the response to the create.
 * After an expiry or a normal revocation, connected agents continue, and new agents cannot connect.
 
-The GraphQL schema has an expiry for the tokens of a cluster, and none for an unclustered token
-(provider source at `9f15efd`).
-
 ## Goals and non-goals
 
 Goals:
@@ -39,7 +36,7 @@ Goals:
 Non-goals:
 
 * A response to a stolen token. A person revokes it in Buildkite, with the access of its agents.
-* Unclustered tokens. Without an expiry, a missed revocation would leave a valid token for ever.
+* Unclustered tokens. The operator does not support them.
 * Rotation of other secrets, such as the token of a portal.
 
 ## Options considered
