@@ -40,12 +40,12 @@ The decision of an accepted record does not change. A new record replaces it.
 
 | ADR | Decision | Status |
 |---|---|---|
-| [ADR-0001](0001-build-a-native-operator.md) | Build a native operator with controller-runtime | proposed |
-| [ADR-0002](0002-scope-kinds-by-owner-and-require-consent.md) | Scope kinds by owner, and require consent for shared objects | proposed |
-| [ADR-0003](0003-read-in-batches-within-one-rate-budget.md) | Read in batches, within one rate budget | proposed |
-| [ADR-0004](0004-prove-ownership-before-a-write.md) | Prove ownership before a write | proposed |
-| [ADR-0005](0005-migrate-from-terraform-state-in-observe-only-mode.md) | Migrate from Terraform state, in observe-only mode | proposed |
-| [ADR-0006](0006-serve-one-organization-from-each-install.md) | Serve one organization from each install | proposed |
-| [ADR-0007](0007-archive-or-delete-by-default-within-a-limit.md) | Archive or delete by default, within a limit | proposed |
-| [ADR-0008](0008-install-the-definitions-from-their-own-chart.md) | Install the definitions from their own chart, and keep them | proposed |
-| [ADR-0009](0009-rotate-cluster-tokens-in-place-with-an-overlap.md) | Rotate cluster tokens in place, with an overlap | proposed |
+| [ADR-0001](0001-build-a-native-operator.md) | Build a native operator with controller-runtime | accepted |
+| [ADR-0002](0002-scope-kinds-by-owner-and-require-consent.md) | Scope kinds by owner, and require consent for shared objects | accepted |
+| [ADR-0003](0003-read-in-batches-within-one-rate-budget.md) | Read in batches, within one rate budget | accepted |
+| [ADR-0004](0004-prove-ownership-before-a-write.md) | Prove ownership before a write | accepted |
+| [ADR-0005](0005-migrate-from-terraform-state-in-observe-only-mode.md) | Migrate from Terraform state, in observe-only mode | accepted |
+| [ADR-0006](0006-serve-one-organization-from-each-install.md) | Serve one organization from each install | accepted |
+| [ADR-0007](0007-archive-or-delete-by-default-within-a-limit.md) | Archive or delete by default, within a limit | accepted |
+| [ADR-0008](0008-install-the-definitions-from-their-own-chart.md) | Install the definitions from their own chart, and keep them | accepted |
+| [ADR-0009](0009-rotate-cluster-tokens-in-place-with-an-overlap.md) | Rotate cluster tokens in place, with an overlap | accepted |
